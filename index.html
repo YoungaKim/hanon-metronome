@@ -503,6 +503,7 @@ function seqInfo(){if(!$('seqTxt'))return;
  t.textContent=(miss.length&&!lastMiss?'길이를 모르는 번호('+miss.join(', ')+'번)에서 다음 번호로 넘어가지 못해요. 아래에서 4분음표 수를 입력해 주세요. ':'')+
   (lastMiss?S.seqTo+'번은 길이를 몰라서 정지를 누를 때까지 이어져요. ':'')+
   S.bpm+' BPM으로 약 '+Math.round(beats*60/S.bpm/60)+'분'+(lastMiss?' + '+S.seqTo+'번':'')+(S.ramp?' · '+S.rampEvery+'마디마다 +'+S.rampStep:' · 템포는 끝까지 그대로예요')}
+const SCN={21:2,22:2,23:2,24:2,25:2,26:2,27:2,28:2,29:2,30:2,31:2,32:1,33:1,34:1,35:1,36:1,37:1,38:2,39:12,40:3,41:4,42:2,43:2,44:2,45:2,46:2,47:1,48:2,49:1,50:2,51:3,52:5,53:4,54:2,55:3,56:6,57:3,58:2,59:2,60:6}; // 21~60번 악보 이미지 장수 (Schirmer 1900년판 스캔)
 let shownScore=0;
 function renderScore(){
  const n=S.sel;$('sTitle').textContent='하농 '+n+'번 악보'+(TITLES[n]?' · '+TITLES[n]:'');
@@ -514,6 +515,8 @@ function renderScore(){
   $('sWide').srcset='scores/h'+nn+'-wide.svg';$('sImg').src='scores/h'+nn+'-phone.svg';$('sImg').alt='하농 '+n+'번 악보';
   $('sCredit').innerHTML='악보: <a href="https://www.mutopiaproject.org/cgibin/make-table.cgi?Composer=HanonCL">Mutopia Project</a> (Schirmer 1900년판, Steve Taylor·Javier Ruiz-Alma 편집), <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. 반복 기호가 있지만 길이는 반복 없이 '+(BARS[n]||29)+'마디로 셌어요.'
  }else{
+  if(SCN[n]){pp.innerHTML=Array.from({length:SCN[n]},(_,i)=>'<img src="scores/h'+n+'-'+(i+1)+'.png" alt="하농 '+n+'번 악보 '+(i+1)+'쪽"'+(i?' loading="lazy"':'')+' style="margin-bottom:14px">').join('');
+   $('sCredit').textContent='악보: G. Schirmer 1900년판 스캔(퍼블릭 도메인).';return}
   pp.innerHTML='<div class="none">하농 '+n+'번 악보는 아직 준비 중이에요.<br><a href="https://imslp.org/wiki/The_Virtuoso_Pianist_(Hanon,_Charles-Louis)">IMSLP에서 보기</a> (퍼블릭 도메인 판본)</div>';
   $('sCredit').textContent=''}}
 function miniTxt(){$('mBpm').textContent=S.bpm;$('mTxt').textContent='BPM · 하농 '+S.sel+'번'+(running?' · '+$('barNo').textContent:'');$('mPlay').textContent=running?'정지':'시작';$('mPlay').classList.toggle('on',running)}
