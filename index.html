@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>하농 메트로놈</title>
-<meta name="claude:search" content="하농(Hanon) 연습용 메트로놈 웹앱입니다. BPM을 정하고 일정 마디마다 템포를 조금씩 올리는 점진 증속으로 연습하고, 연주 녹음을 분석해 음 간격이 고른지 점수를 매겨 알맞은 템포를 추천합니다. 하농 1~60번 중 연습 번호를 골라 악보를 보며 번호별 최고 템포와 연습 기록을 남깁니다. 검은 피아노 래커 바탕에 건반 줄이 박마다 빛나는 모습입니다.">
+<meta name="claude:search" content="하농(Hanon) 연습용 메트로놈 웹앱입니다. BPM을 정하고 일정 마디마다 템포를 조금씩 올리는 점진 증속으로 연습하고, 마이크로 연주를 들어 음 간격이 고른지 점수를 매겨 알맞은 템포를 추천합니다. 하농 1~60번 중 연습 번호를 골라 악보를 보며 번호별 최고 템포와 연습 기록을 남깁니다. 검은 피아노 래커 바탕에 건반 줄이 박마다 빛나는 모습입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -265,7 +265,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
    <p class="lede">연주를 듣고 16분음표가 얼마나 고르게 들어가는지 재요. 안정되면 템포를 올리고, 흔들리면 내려서 지금 실력에 맞는 속도를 찾아 줘요.</p>
    <div class="lbtns">
     <button class="lb" id="micBtn">마이크로 듣기</button>
-    <button class="lb p" id="fileBtn">녹음 파일 분석</button>
+    <button class="lb p" id="fileBtn" hidden>녹음 파일 분석</button>
     <input type="file" id="file" accept="audio/*,video/*">
    </div>
    <p id="lmsg">마이크로 들을 땐 메트로놈 소리가 섞이지 않게 꼭 이어폰을 써 주세요.</p>
@@ -278,7 +278,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
     <div><b id="lNext" class="num">-</b>추천 템포</div>
    </div>
    <div id="lbars" aria-label="구간별 고르기 점수"></div>
-   <p id="verdict">마이크로 듣거나 녹음 파일을 올리면 여기에 결과가 나와요.</p>
+   <p id="verdict">마이크로 들으면 여기에 결과가 나와요.</p>
    <div class="line"><button class="btn p" id="lApply" disabled>추천 템포로 설정</button><button class="btn" id="lSave" disabled>이 분석 기록 저장</button></div>
   </div>
  </div>
@@ -609,7 +609,7 @@ async function micToggle(){
  if(mic){micStop();return}
  ensureAudio();
  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
- catch(e){mic=null;$('lmsg').textContent='이 화면에서는 브라우저가 마이크 사용을 막고 있어요. 휴대폰 음성 메모 등으로 녹음한 뒤 「녹음 파일 분석」으로 올려 주세요.';return}
+ catch(e){mic=null;$('lmsg').textContent='이 화면에서는 브라우저가 마이크 사용을 막고 있어요. https://youngakim.github.io/hanon-metronome/ 에서 열어 주세요.';return}
  msrc=ac.createMediaStreamSource(mic);proc=ac.createScriptProcessor(1024,1,1);mute=ac.createGain();mute.gain.value=0;
  const det=makeDet(t=>{onsetsL.push(t);if(onsetsL.length>4000)onsetsL.splice(0,2000)});
  proc.onaudioprocess=e=>det(e.inputBuffer.getChannelData(0),e.playbackTime-1024/ac.sampleRate,ac.sampleRate);
