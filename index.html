@@ -240,6 +240,16 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
      <div id="rampBar"><div id="rampFill"></div></div>
      <div id="rampTxt" hidden>지금 템포에서 시작해 목표에 닿으면 그 템포를 유지해요.</div>
     </div>
+    <div class="ramp">
+     <h2>자동 템포 <label class="sw" style="font:500 15px 'Noto Sans KR',sans-serif"><input type="checkbox" id="autoT"> 켜기</label></h2>
+     <div class="trio">
+      <label>마디마다<input type="number" id="autoEvery" min="1" max="400" inputmode="numeric"></label>
+      <label>올릴 BPM<input type="number" id="autoStep" min="1" max="20" inputmode="numeric"></label>
+      <label>목표 BPM<input type="number" id="autoTarget" min="30" max="240" inputmode="numeric"></label>
+     </div>
+     <div class="line"><button type="button" class="rb" id="arun1" style="font:700 15px 'Noto Sans KR',sans-serif">한 번 칠 때마다</button><button type="button" class="rb" id="arun2" style="font:700 15px 'Noto Sans KR',sans-serif">두 번 칠 때마다</button></div>
+     <div class="row"><span class="lab">기준</span><div class="seg" id="strictSeg"></div></div>
+    </div>
     <p class="hint" hidden>스페이스: 시작·정지 · 위·아래 화살표: BPM ±1. 아이폰은 무음 스위치를 끄면 소리가 나요.</p>
    </div>
   </div>
@@ -257,11 +267,6 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
     <button class="lb" id="micBtn">마이크로 듣기</button>
     <button class="lb p" id="fileBtn">녹음 파일 분석</button>
     <input type="file" id="file" accept="audio/*,video/*">
-   </div>
-   <div class="lopts">
-    <label class="sw"><input type="checkbox" id="autoT"> 마이크로 들을 때 자동으로 템포 맞추기</label>
-    <div class="line"><label for="strict" style="color:#ffe3e7;font-size:14px">기준</label>
-     <select id="strict"><option value="65">느슨하게</option><option value="75">보통</option><option value="85">엄격하게</option></select></div>
    </div>
    <p id="lmsg">마이크로 들을 땐 메트로놈 소리가 섞이지 않게 꼭 이어폰을 써 주세요.</p>
   </div>
@@ -334,7 +339,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PARTS=[{name:'1부 · 손가락 준비 (1~20번)',a:1,b:20},{name:'2부 · 심화 연습 (21~38번), 음계·아르페지오 (39~43번)',a:21,b:43},{name:'3부 · 명인 연습 (44~60번)',a:44,b:60}];
 const LS='hanon-metronome-v1';
-const DEF={bpm:90,meter:2,sub:4,accent:'bar',subSound:true,vol:1,ramp:false,rampEvery:8,rampStep:2,rampTarget:108,sel:1,autoT:true,strict:75,perRun:false,seq:false,seqFrom:1,seqTo:31,seqGap:0};
+const DEF={bpm:90,meter:2,sub:4,accent:'bar',subSound:true,vol:1,ramp:false,rampEvery:8,rampStep:2,rampTarget:108,sel:1,autoT:true,strict:75,autoEvery:8,autoStep:2,autoTarget:108,perRun:false,seq:false,seqFrom:1,seqTo:31,seqGap:0};
 const S=Object.assign({},DEF);
 let pieces={};      // id -> {schema,kind,book,no,best,goal,last,lastAt,count,secs}
 let sessions=[];    // {schema,id,piece,kind,no,at,startBpm,endBpm,secs,clean,ramp,meter,sub}
@@ -485,7 +490,8 @@ function renderKeys(){const n=per();const k=$('keys');k.style.gridTemplateColumn
 function renderTop(){
  $('vol').value=S.vol;$('ramp').checked=S.ramp;
  $('rampEvery').value=S.rampEvery;$('rampEvery').disabled=false;$('runInfo').textContent=runLen()?'하농 '+S.sel+'번 한 번 = '+runLen()+'마디':'이 번호는 길이를 입력해 주세요';$('rampStep').value=S.rampStep;$('rampTarget').value=S.rampTarget;
- $('autoT').checked=S.autoT;$('strict').value=String(S.strict);
+ $('autoT').checked=S.autoT;$('autoEvery').value=S.autoEvery;$('autoStep').value=S.autoStep;$('autoTarget').value=S.autoTarget;
+ seg('strictSeg',[[65,'느슨하게'],[75,'보통'],[85,'엄격하게']],'strict');
  showBpm();renderKeys();showRamp()}
 function seqInfo(){if(!$('seqTxt'))return;
  let beats=0,miss=[];for(let n=S.seqFrom;n<=S.seqTo;n++){const p=piece(n),b=p.beats??(p.bars?p.bars*defMeter(n):defBeats(n));if(b)beats+=b+S.seqGap;else miss.push(n)}
@@ -582,9 +588,9 @@ function freeStats(on){ // no metronome: steadiness from note-to-note intervals
  const third=Math.floor(reg.length/3),a=mean(reg.slice(0,third)),b=mean(reg.slice(-third));
  return {bpm:Math.round(60/(m*4)),jit:Math.round(sdev(reg)/Math.SQRT2*1000),score:scoreOf(pct),segs,drift:(a-b)/a*100,cover:reg.length/io.length,secs:on[on.length-1]-on[0]}}
 function nextBpm(bpm,score){const thr=S.strict;
- if(score>=thr)return clamp(bpm+S.rampStep,40,240);
+ if(score>=thr)return clamp(Math.min(S.autoTarget,bpm+S.autoStep),40,240);
  if(score>=thr-15)return bpm;
- return clamp(bpm-S.rampStep*2,40,240)}
+ return clamp(bpm-S.autoStep*2,40,240)}
 let lres=null;
 function showRes(r,src){lres=r?{...r,src}:null;
  $('lApply').disabled=$('lSave').disabled=!r;
@@ -636,9 +642,9 @@ function evalLive(){
  if(sess){sess.scores=(sess.scores||[]);sess.scores.push(...bars.map(b=>scoreBar(barStats.find(s=>s.bar===b))).filter(v=>v>=0))}
  showRes({bpm:S.bpm,score:sc,jit,segs,drift:null},'mic');
  if(S.autoT){sinceAuto+=bars.filter(b=>scoreBar(barStats.find(s=>s.bar===b))>=0).length;
-  if(sinceAuto>=every()){sinceAuto=0;const avg=Math.round(mean(played.slice(-every())));const nb=Math.min(S.rampTarget,nextBpm(S.bpm,avg));
+  if(sinceAuto>=S.autoEvery){sinceAuto=0;const avg=Math.round(mean(played.slice(-S.autoEvery)));const nb=nextBpm(S.bpm,avg);
    if(nb!==S.bpm){$('lmsg').textContent=(nb>S.bpm?'안정적이라 ':'흔들려서 ')+S.bpm+' → '+nb+' BPM으로 바꿨어요.';setBpm(nb)}
-   else $('lmsg').textContent=S.bpm>=S.rampTarget&&avg>=S.strict?'목표 템포에서 안정적이에요.':S.bpm+' BPM 유지. 조금 더 다져 볼게요.'}}}
+   else $('lmsg').textContent=S.bpm>=S.autoTarget&&avg>=S.strict?'목표 템포에서 안정적이에요.':S.bpm+' BPM 유지. 조금 더 다져 볼게요.'}}}
 async function analyzeFile(f){
  if(!f)return;ensureAudio();$('lmsg').textContent='「'+f.name+'」 분석 중…';
  try{const buf=await ac.decodeAudioData(await f.arrayBuffer());
@@ -664,7 +670,9 @@ $('micBtn').onclick=micToggle;
 $('fileBtn').onclick=()=>$('file').click();
 $('file').onchange=e=>analyzeFile(e.target.files[0]);
 $('autoT').onchange=e=>{S.autoT=e.target.checked;sinceAuto=0;saveLocal()};
-$('strict').onchange=e=>{S.strict=+e.target.value;saveLocal();if(lres)showRes(lres,lres.src)};
+[['autoEvery',1,400],['autoStep',1,20],['autoTarget',30,240]].forEach(([id,a,b])=>$(id).onchange=e=>{S[id]=clamp(Math.round(+e.target.value||DEF[id]),a,b);e.target.value=S[id];sinceAuto=0;saveLocal()});
+[['arun1',1],['arun2',2]].forEach(([id,k])=>$(id).onclick=()=>{const L=runLen();if(!L)return;S.autoEvery=clamp((L-1)*k+1,1,400);sinceAuto=0;saveLocal();renderTop()});
+$('strictSeg').addEventListener('click',()=>setTimeout(()=>{if(lres)showRes(lres,lres.src)}));
 $('lApply').onclick=()=>{if(lres){setBpm(lres.next);toast('메트로놈을 '+lres.next+' BPM으로 맞췄어요',false)}};
 $('lSave').onclick=saveAnalysis;
 $('play').onclick=toggle;
