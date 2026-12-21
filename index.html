@@ -249,6 +249,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
      </div>
      <div class="line"><button type="button" class="rb" id="arun1" style="font:700 15px 'Noto Sans KR',sans-serif">한 번 칠 때마다</button><button type="button" class="rb" id="arun2" style="font:700 15px 'Noto Sans KR',sans-serif">두 번 칠 때마다</button></div>
      <div class="row"><span class="lab">기준</span><div class="seg" id="strictSeg"></div></div>
+     <p id="amsg" class="hint" hidden></p>
     </div>
     <p class="hint" hidden>스페이스: 시작·정지 · 위·아래 화살표: BPM ±1. 아이폰은 무음 스위치를 끄면 소리가 나요.</p>
    </div>
@@ -259,8 +260,8 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
 <div id="mini" aria-hidden="true"><b id="mBpm">90</b><span id="mTxt"></span><button id="mPlay">시작</button></div>
 
 <section id="listen" class="band">
- <div class="wrap lg">
-  <div>
+ <div class="wrap lg" style="grid-template-columns:minmax(0,1fr)">
+  <div hidden>
    <h2>연주 듣기 · 자동 템포</h2>
    <p class="lede">연주를 듣고 16분음표가 얼마나 고르게 들어가는지 재요. 안정되면 템포를 올리고, 흔들리면 내려서 지금 실력에 맞는 속도를 찾아 줘요.</p>
    <div class="lbtns">
@@ -609,7 +610,7 @@ async function micToggle(){
  if(mic){micStop();return}
  ensureAudio();
  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
- catch(e){mic=null;$('lmsg').textContent='이 화면에서는 브라우저가 마이크 사용을 막고 있어요. https://youngakim.github.io/hanon-metronome/ 에서 열어 주세요.';return}
+ catch(e){mic=null;S.autoT=false;$('autoT').checked=false;$('amsg').hidden=false;$('amsg').textContent='이 화면에서는 브라우저가 마이크 사용을 막고 있어요. https://youngakim.github.io/hanon-metronome/ 에서 열어 주세요.';return}
  msrc=ac.createMediaStreamSource(mic);proc=ac.createScriptProcessor(1024,1,1);mute=ac.createGain();mute.gain.value=0;
  const det=makeDet(t=>{onsetsL.push(t);if(onsetsL.length>4000)onsetsL.splice(0,2000)});
  proc.onaudioprocess=e=>det(e.inputBuffer.getChannelData(0),e.playbackTime-1024/ac.sampleRate,ac.sampleRate);
@@ -619,7 +620,7 @@ async function micToggle(){
  $('micBtn').textContent='듣기 멈추기';$('micBtn').classList.add('on');
  $('lmsg').textContent='듣는 중이에요. 메트로놈을 켜고 치면 박에 맞는지까지 재요. 이어폰을 써 주세요.'}
 function micStop(){clearInterval(evalT);try{proc.disconnect();msrc.disconnect();mic.getTracks().forEach(t=>t.stop())}catch(e){}
- mic=null;$('micBtn').textContent='마이크로 듣기';$('micBtn').classList.remove('on');$('lmsg').textContent='듣기를 멈췄어요.'}
+ mic=null;S.autoT=false;$('autoT').checked=false;$('micBtn').textContent='마이크로 듣기';$('micBtn').classList.remove('on');$('lmsg').textContent='듣기를 멈췄어요.'}
 function evalLive(){
  const now=ac.currentTime;
  if(!running){ // free play: steadiness of the last 12 seconds
@@ -669,7 +670,7 @@ async function saveAnalysis(){
 $('micBtn').onclick=micToggle;
 $('fileBtn').onclick=()=>$('file').click();
 $('file').onchange=e=>analyzeFile(e.target.files[0]);
-$('autoT').onchange=e=>{S.autoT=e.target.checked;sinceAuto=0;saveLocal()};
+$('autoT').onchange=e=>{S.autoT=e.target.checked;sinceAuto=0;$('amsg').hidden=true;if(S.autoT){if(!mic)micToggle()}else if(mic)micStop();saveLocal()};
 [['autoEvery',1,400],['autoStep',1,20],['autoTarget',30,240]].forEach(([id,a,b])=>$(id).onchange=e=>{S[id]=clamp(Math.round(+e.target.value||DEF[id]),a,b);e.target.value=S[id];sinceAuto=0;saveLocal()});
 [['arun1',1],['arun2',2]].forEach(([id,k])=>$(id).onclick=()=>{const L=runLen();if(!L)return;S.autoEvery=clamp((L-1)*k+1,1,400);sinceAuto=0;saveLocal();renderTop()});
 $('strictSeg').addEventListener('click',()=>setTimeout(()=>{if(lres)showRes(lres,lres.src)}));
@@ -717,8 +718,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running&&
 addEventListener('claude:export',e=>e.detail.setRows('#log',sessions.map(s=>({'날짜':new Date(s.at).toLocaleString('ko-KR'),'번호':'하농 '+s.no+'번','시작 BPM':String(s.startBpm),'도달 BPM':String(s.endBpm),'시간':mmss(+s.secs||0),'상태':s.clean?'깔끔':'연습 중'}))));
 
 /* ---------- boot ---------- */
-loadLocal();S.accent='bar';S.subSound=true;S.meter=defMeter(S.sel);S.sub=1;if(!S.def90){S.bpm=90;S.def90=true;saveLocal()}if(!S.defVol){S.vol=1;S.defVol=true;saveLocal()}S.perRun=false;S.seq=false;
-const boot=d=>{if(d&&d.S)Object.assign(S,d.S);S.sub=1;S.seq=false;renderTop();renderLower();initDb()};
+loadLocal();S.accent='bar';S.subSound=true;S.meter=defMeter(S.sel);S.sub=1;if(!S.def90){S.bpm=90;S.def90=true;saveLocal()}if(!S.defVol){S.vol=1;S.defVol=true;saveLocal()}S.perRun=false;S.seq=false;S.autoT=false;
+const boot=d=>{if(d&&d.S)Object.assign(S,d.S);S.sub=1;S.seq=false;S.autoT=false;renderTop();renderLower();initDb()};
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({S}));
 hot?.ready?hot.ready(boot):boot(hot?.data??{});
