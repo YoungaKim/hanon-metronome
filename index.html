@@ -177,6 +177,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
 #mini span{font-size:14px;color:var(--ivmute);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mini button{height:44px;min-width:80px;border:0;border-radius:10px;background:var(--felt);color:#fff;font-weight:800}
 #mini button.on{background:var(--ivory);color:var(--lac)}
+[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -185,7 +186,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
  <div class="wrap">
   <header>
    <h1>하농 메트로놈</h1>
-   <div id="cur">하농 <b id="curNo">1</b>번 · 최고 <b id="curBest">-</b> · 목표 <b id="curGoal">108</b></div>
+   <div id="cur" hidden>하농 <b id="curNo">1</b>번 · 최고 <b id="curBest">-</b> · 목표 <b id="curGoal">108</b></div>
   </header>
   <div class="hero">
    <div>
@@ -202,7 +203,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
     <input type="range" id="bpm" min="30" max="240" value="90" aria-label="BPM">
     <div class="felt"></div>
     <div id="keys" aria-hidden="true"></div>
-    <div class="meta">
+    <div class="meta" hidden>
      <span>마디 <b id="barNo" class="num">0</b></span>
      <span>연습 시간 <b id="elapsed" class="num">0:00</b></span>
      <span id="peakWrap">최고 도달 <b id="peak" class="num">-</b></span>
@@ -237,9 +238,9 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
      </div>
      <div class="line"><button type="button" class="rb" id="run1" style="font:700 15px 'Noto Sans KR',sans-serif">한 번 칠 때마다</button><button type="button" class="rb" id="run2" style="font:700 15px 'Noto Sans KR',sans-serif">두 번 칠 때마다</button><span id="runInfo" style="color:var(--ivmute);font-size:14px"></span></div>
      <div id="rampBar"><div id="rampFill"></div></div>
-     <div id="rampTxt">지금 템포에서 시작해 목표에 닿으면 그 템포를 유지해요.</div>
+     <div id="rampTxt" hidden>지금 템포에서 시작해 목표에 닿으면 그 템포를 유지해요.</div>
     </div>
-    <p class="hint">스페이스: 시작·정지 · 위·아래 화살표: BPM ±1. 아이폰은 무음 스위치를 끄면 소리가 나요.</p>
+    <p class="hint" hidden>스페이스: 시작·정지 · 위·아래 화살표: BPM ±1. 아이폰은 무음 스위치를 끄면 소리가 나요.</p>
    </div>
   </div>
  </div>
