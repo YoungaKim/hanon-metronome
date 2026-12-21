@@ -12,7 +12,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#0f0f10);--ink:light-dark(#161514,#f2efe8);--mute:light-dark(#5b5853,#aaa59c);
 --line:light-dark(#e3e0d9,#2b2b2e);--card:light-dark(#f5f3ef,#19191b);
---lac:#111112;--lac2:#1d1d1f;--ivory:#f6f2e8;--ivmute:#b9b3a6;--felt:#d21f3c;--felt2:#ff5a72;--keyoff:#efe9db}
+--lac:#111112;--lac2:#1d1d1f;--ivory:#f6f2e8;--ivmute:#b9b3a6;--felt:#3d7a72;--felt2:#7fbfb3;--keyoff:#efe9db}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -107,7 +107,7 @@ h2.sec{font:800 clamp(24px,3vw,32px)/1.1 Archivo,"Noto Sans KR",sans-serif;margi
 .cell .b{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;min-height:15px}
 .cell .f{position:absolute;left:0;bottom:0;height:5px;background:var(--felt)}
 .cell.done .f{background:var(--ink)}
-.cell[aria-pressed=true]{border:2px solid var(--felt);background:light-dark(#fff1f3,#2a1418)}
+.cell[aria-pressed=true]{border:2px solid var(--felt);background:light-dark(#eef6f4,#14221f)}
 .cell.empty .n{color:var(--mute);font-weight:700}
 
 .det{background:var(--card);border-radius:16px;padding:18px;display:grid;gap:12px;align-content:start}
@@ -135,7 +135,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
 /* listen band */
 #listen{background:var(--felt);color:#fff}
 #listen h2{font:800 clamp(24px,3vw,32px)/1.1 Archivo,"Noto Sans KR",sans-serif;margin:0 0 6px}
-#listen .lede{margin:0 0 16px;max-width:70ch;color:#ffe3e7}
+#listen .lede{margin:0 0 16px;max-width:70ch;color:#e3f1ee}
 .lg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(16px,3vw,36px)}
 @media(max-width:860px){.lg{grid-template-columns:minmax(0,1fr)}}
 .lbtns{display:flex;flex-wrap:wrap;gap:8px}
@@ -145,7 +145,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
 .lopts{display:grid;gap:8px;margin-top:14px}
 .lopts .sw{color:#fff}
 .lopts select{height:44px;border-radius:10px;border:0;padding:0 10px;background:#fff;color:#161514;font-size:16px}
-#lmsg{margin:12px 0 0;font-size:15px;color:#ffe3e7;min-height:1.5em}
+#lmsg{margin:12px 0 0;font-size:15px;color:#e3f1ee;min-height:1.5em}
 .res{background:var(--lac);color:var(--ivory);border-radius:16px;padding:16px;display:grid;gap:12px}
 .res .r4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 @media(max-width:520px){.res .r4{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -289,7 +289,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
  <div class="wrap lower">
   <div>
    <h2 class="sec">하농 1~60번</h2>
-   <p class="sub">번호를 눌러 연습할 곡을 고르세요. 아래 붉은 선은 목표 템포까지 얼마나 왔는지 보여 줘요.</p>
+   <p class="sub">번호를 눌러 연습할 곡을 고르세요. 아래 색 선은 목표 템포까지 얼마나 왔는지 보여 줘요.</p>
    <div class="stats">
     <div class="stat"><b id="stToday" class="num">0분</b><span>오늘 연습</span></div>
     <div class="stat"><b id="stStreak" class="num">0일</b><span>연속 연습</span></div>
