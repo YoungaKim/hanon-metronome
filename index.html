@@ -280,7 +280,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
    </div>
    <div id="lbars" aria-label="구간별 고르기 점수"></div>
    <p id="verdict">마이크로 들으면 여기에 결과가 나와요.</p>
-   <div class="line"><button class="btn p" id="lApply" disabled>추천 템포로 설정</button><button class="btn" id="lSave" disabled>이 분석 기록 저장</button></div>
+   <div class="line" hidden><button class="btn p" id="lApply" disabled hidden>추천 템포로 설정</button><button class="btn" id="lSave" disabled hidden>이 분석 기록 저장</button></div>
   </div>
  </div>
 </section>
@@ -464,7 +464,8 @@ function stop(){
  if(sess&&secs>=10){
   pending={...sess,secs:Math.round(secs),done:[...seqDone]};
   $('saveTxt').textContent=(sess.seq?(seqDone.length?'하농 '+seqDone[0]+'~'+seqDone[seqDone.length-1]+'번 이어서 완주':'이어서 치기 · 끝까지 친 번호 없음')+(S.sel!==seqDone[seqDone.length-1]&&seqDone.length<S.seqTo-sess.from+1?' (하농 '+S.sel+'번에서 멈춤)':''):'하농 '+S.sel+'번')+' · '+(sess.startBpm===sess.max?sess.max:sess.startBpm+'→'+sess.max)+' BPM · '+mmss(secs);
-  $('saveBpm').value=sess.max;$('save').classList.add('show')}
+  $('saveBpm').value=sess.max;
+  {const sc=pending.scores?.length?Math.round(mean(pending.scores)):null;record(sc!=null&&sc>=S.strict)}}
  sess=null;seqOn=false;clearTimeout(stopAt)}
 let pending=null;
 function toggle(){running?stop():start()}
@@ -551,7 +552,7 @@ async function record(clean){
  undoData={prevs:[[S.sel,pieces[pid(S.sel)]?prev:null]],sid:s.id};
  pending=null;$('save').classList.remove('show');
  await putSession(s);await putPiece(p);renderLower();
- toast(clean&&p.best===bpm&&bpm>(prev.best||0)?'하농 '+s.no+'번 최고 템포 '+bpm+' 저장':'하농 '+s.no+'번 연습 기록 저장',true)}
+ toast('연습일지에 저장: 하농 '+s.no+'번 · '+(s.startBpm===bpm?bpm:s.startBpm+'→'+bpm)+' BPM · '+mmss(s.secs)+(s.score!=null?' · '+s.score+'점':'')+(clean&&p.best===bpm&&bpm>(prev.best||0)?' · 최고 템포':''),true)}
 async function recordSeq(clean,bpm){
  const done=pending.done,per=done.length?Math.round(pending.secs/done.length):0,prevs=[];
  const s={schema:1,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),kind:'hanon-set',piece:'hanon-set',no:done[0]??S.sel,to:done[done.length-1]??S.sel,pieces:done.map(pid),at:pending.start,startBpm:pending.startBpm,endBpm:bpm,secs:pending.secs,clean,ramp:pending.ramp,sub:S.sub};
@@ -589,15 +590,15 @@ function freeStats(on){ // no metronome: steadiness from note-to-note intervals
  const third=Math.floor(reg.length/3),a=mean(reg.slice(0,third)),b=mean(reg.slice(-third));
  return {bpm:Math.round(60/(m*4)),jit:Math.round(sdev(reg)/Math.SQRT2*1000),score:scoreOf(pct),segs,drift:(a-b)/a*100,cover:reg.length/io.length,secs:on[on.length-1]-on[0]}}
 function nextBpm(bpm,score){const thr=S.strict;
- if(score>=thr)return clamp(Math.min(S.autoTarget,bpm+S.autoStep),40,240);
+ if(score>=thr)return clamp(bpm>=S.autoTarget?bpm:Math.min(S.autoTarget,bpm+S.autoStep),40,240);
  if(score>=thr-15)return bpm;
  return clamp(bpm-S.autoStep*2,40,240)}
 let lres=null;
-function showRes(r,src){lres=r?{...r,src}:null;
+function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:null;
  $('lApply').disabled=$('lSave').disabled=!r;
  if(!r)return;
  $('lTempo').textContent=r.bpm;$('lScore').textContent=r.score;$('lJit').textContent=r.jit+'ms';
- r.next=nextBpm(r.bpm,r.score);$('lNext').textContent=r.next;
+ $('lNext').textContent=r.next;
  $('lbars').innerHTML=r.segs.slice(-28).map(s=>s<0?'<i style="height:6%"></i>':`<i class="${s>=S.strict?'g':s<S.strict-15?'b':''}" style="height:${clamp(s,6,100)}%"></i>`).join('');
  const v=$('verdict');v.textContent='';
  const msg=r.score>=S.strict?'고르게 잘 들어가고 있어요. ':r.score>=S.strict-15?'대체로 고르지만 아직 흔들리는 구간이 있어요. ':'음 간격이 많이 흔들려요. 템포를 낮춰 다지는 게 좋아요. ';
@@ -605,7 +606,7 @@ function showRes(r,src){lres=r?{...r,src}:null;
  if(r.drift!=null&&Math.abs(r.drift)>=3)v.append(r.drift>0?'뒤로 갈수록 빨라져요(서두름). ':'뒤로 갈수록 느려져요. ');
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
-let mic=null,proc=null,msrc=null,mute=null,onsetsL=[],grid=[],barStats=[],evalT=null,lastBar=-1,sinceAuto=0;
+let freeApplied=true,mic=null,proc=null,msrc=null,mute=null,onsetsL=[],grid=[],barStats=[],evalT=null,lastBar=-1,sinceAuto=0;
 async function micToggle(){
  if(mic){micStop();return}
  ensureAudio();
@@ -619,12 +620,15 @@ async function micToggle(){
  evalT=setInterval(evalLive,300);
  $('micBtn').textContent='듣기 멈추기';$('micBtn').classList.add('on');
  $('lmsg').textContent='듣는 중이에요. 메트로놈을 켜고 치면 박에 맞는지까지 재요. 이어폰을 써 주세요.'}
-function micStop(){clearInterval(evalT);try{proc.disconnect();msrc.disconnect();mic.getTracks().forEach(t=>t.stop())}catch(e){}
+function micStop(){clearInterval(evalT);if(lres&&lres.src==='mic'&&!running&&(lres.secs||0)>=20)saveAnalysis();try{proc.disconnect();msrc.disconnect();mic.getTracks().forEach(t=>t.stop())}catch(e){}
  mic=null;S.autoT=false;$('autoT').checked=false;$('micBtn').textContent='마이크로 듣기';$('micBtn').classList.remove('on');$('lmsg').textContent='듣기를 멈췄어요.'}
 function evalLive(){
  const now=ac.currentTime;
- if(!running){ // free play: steadiness of the last 12 seconds
-  const r=freeStats(onsetsL.filter(t=>t>now-12));if(r)showRes(r,'mic');return}
+ if(!running){ // free play: steadiness of the last 12 seconds; when playing pauses, set the recommended tempo
+  const last=onsetsL[onsetsL.length-1]||0;
+  if(now-last<1.5){const r=freeStats(onsetsL.filter(t=>t>now-12));if(r){showRes(r,'mic');freeApplied=false}}
+  else if(lres&&lres.src==='mic'&&!freeApplied&&(lres.secs||0)>=6&&lres.next!==S.bpm){freeApplied=true;setBpm(lres.next);toast('추천 템포 '+lres.next+' BPM으로 맞췄어요',false)}
+  return}
  const per16=60/S.bpm/4; // 하농 음표는 16분음표
  const done=grid.filter(g=>g.t<now-0.15);const bars=[...new Set(done.map(g=>g.bar))].filter(b=>b>lastBar);
  bars.forEach(b=>{
