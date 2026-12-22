@@ -178,6 +178,34 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
 #mini button{height:44px;min-width:80px;border:0;border-radius:10px;background:var(--felt);color:#fff;font-weight:800}
 #mini button.on{background:var(--ivory);color:var(--lac)}
 [hidden]{display:none!important}
+/* 휴대폰: BPM·점진 증속·자동 템포가 한 화면에 들어오게 촘촘하게 */
+@media(max-width:600px){
+ #top.band{padding-top:10px;padding-bottom:12px}
+ #top header{display:none}
+ .dial{flex-wrap:nowrap;gap:8px}
+ #bpmBig{font-size:64px;min-width:2.6ch}
+ .unit{font-size:0}.unit b{font-size:15px}
+ .step{gap:5px}
+ .rb{min-width:40px;height:40px;padding:0 8px;font-size:15px;border-radius:10px}
+ #bpm{margin:2px 0 0;height:26px}
+ .felt{height:5px;margin-top:2px}
+ #keys{height:46px;padding:3px;gap:3px}
+ .go{margin-top:8px;gap:8px}
+ #play,#tap{height:48px}
+ #play{font-size:18px}
+ .hero{gap:10px}
+ .panel{padding:10px 12px;gap:8px}
+ .ramp{padding-top:8px;gap:6px}
+ .ramp h2{font-size:16px}
+ .sw{min-height:34px}
+ .trio{gap:6px}
+ .trio label{font-size:12px;gap:2px}
+ .trio input{height:38px}
+ .ramp .rb{height:34px;font-size:13px!important}
+ #runInfo{display:none}
+ .ramp .row{display:flex;align-items:center;gap:8px}
+ .seg button{min-height:34px;padding:0 10px;font-size:14px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
