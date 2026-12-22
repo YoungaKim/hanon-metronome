@@ -882,7 +882,7 @@ $('mPlay').onclick=toggle;
 function selectNo(n){if(n<1||n>60||n===S.sel)return;S.sel=n;S.meter=defMeter(n);sinceRamp=0;if(running){tick=0;bars=0;visQ=[]}saveLocal();renderLower();renderTop()}
 $('sPrev').onclick=()=>selectNo(S.sel-1);
 $('sNext').onclick=()=>selectNo(S.sel+1);
-{const io=new IntersectionObserver(es=>{const vis=es[0].isIntersecting;$('mini').classList.toggle('show',!vis);$('mini').setAttribute('aria-hidden',String(vis))},{threshold:0.05});io.observe($('top'))}
+{const io=new IntersectionObserver(es=>{const vis=es[0].isIntersecting;$('mini').classList.toggle('show',!vis);$('mini').setAttribute('aria-hidden',String(vis))},{threshold:0});io.observe($('bpmBig'))}
 setInterval(()=>{if(running)miniTxt()},250);
 $('bpm').oninput=e=>setBpm(e.target.value);
 [['m5',-5],['m1',-1],['p1',1],['p5',5]].forEach(([id,d])=>$(id).onclick=()=>setBpm(S.bpm+d));
