@@ -60,6 +60,7 @@ h1{font:800 clamp(26px,4vw,40px)/1.05 Archivo,"Noto Sans KR",sans-serif;margin:0
 #play{flex:1 1 200px;height:60px;border:0;border-radius:14px;background:var(--felt);color:#fff;font:800 20px Archivo,"Noto Sans KR",sans-serif}
 #play.on{background:var(--ivory);color:var(--lac)}
 #listenBtn{flex:0 0 auto;height:60px;padding:0 16px;border-radius:14px;border:1px solid #3a3a3d;background:var(--lac2);color:var(--ivmute);font-weight:700}
+#listenBtn.blocked{color:#ffd27a;border-color:#ffd27a}
 #listenBtn[aria-pressed=true]{color:var(--ivory);border-color:var(--felt2)}
 #listenBtn[aria-pressed=true]::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--felt2);margin-right:7px;vertical-align:1px}
 #tap{flex:0 0 auto;height:60px;padding:0 22px;border-radius:14px;border:1px solid #3a3a3d;background:var(--lac2);color:var(--ivory);font-weight:700}
@@ -524,12 +525,12 @@ function sched(){
  while(nextT<ac.currentTime+0.12){
   const i=tick%per(),lv=level(i);
   if(S.subSound||i%S.sub===0)click(nextT,lv);
-  visQ.push({t:nextT,i});if(mic&&bars>=0)for(let k=0;k<4/S.sub;k++)grid.push({t:nextT+k*60/S.bpm/4,bar:bars});
+  if(waitPlay){waitBeats.push(nextT);if(waitBeats.length>64)waitBeats.shift()}visQ.push({t:nextT,i});if(mic&&bars>=0)for(let k=0;k<4/S.sub;k++)grid.push({t:nextT+k*60/S.bpm/4,bar:bars});
   nextT+=60/S.bpm/S.sub;tick++;
   const pre=bars<0;if(tick%per()===0)onBar();
   if(tick%S.sub===0&&seqOn&&!pre)beatDone();
  }}
-let repPass=0,seqOn=false,seqBeat=0,seqDone=[],stopAt=null;
+let waitPlay=false,waitBeats=[],waitOn=[],repPass=0,seqOn=false,seqBeat=0,seqDone=[],stopAt=null;
 function beatDone(){seqBeat++;const L=runBeats();
  // 반복 연습: 번호마다 시작 BPM으로 한 번, 올린 BPM으로 한 번 더 치고 다음 번호로. 뒤에 이어 칠 게 있으면 마지막 마디는 건너뜀
  const lastPass=!S.rep||(repPass>=1&&S.sel>=S.seqTo);
@@ -543,7 +544,16 @@ function beatDone(){seqBeat++;const L=runBeats();
  if(S.rep)setTimeout(showBpm,Math.max(0,(nextT-ac.currentTime)*1000));
  seqBeat=0;tick=0;S.meter=defMeter(S.sel);metroTake=newMetroTake();takeSave(metroTake);
  setTimeout(()=>{if(running){renderTop();renderLower()}},Math.max(0,(nextT-ac.currentTime)*1000))}
-function onBar(){bars++;
+// 예비 박 동안 들린 음: 한 박 안에 음이 3개 이상 몰리면(16분음표) 연주 시작으로 봄. 클릭 소리는 박마다 하나라 걸러져요
+function heardWhileWaiting(t){
+ if(!waitPlay||!running)return;const beat=60/S.bpm;waitOn.push(t);waitOn=waitOn.filter(x=>x>t-beat*1.2);
+ if(waitOn.length<3)return;const first=waitOn[0];
+ let bi=-1,bd=1e9;waitBeats.forEach((bt,k)=>{const d=Math.abs(bt-first);if(d<bd){bd=d;bi=k}});
+ if(bi<0||bd>beat*0.5)return;
+ const n=waitBeats.length-bi; // 첫 음 박부터 지금까지 이미 잡아 둔 박 수
+ const bt=waitBeats[bi];waitPlay=false;tick=n;bars=Math.floor(n/per());seqBeat=n;waitBeats=[];waitOn=[];
+ if(metroTake){metroTake.b0=0;metroTake.t0=Date.now()-Math.max(0,ac.currentTime-bt)*1000}}
+function onBar(){if(waitPlay)return;bars++;
  if(S.ramp&&!(mic&&S.autoT)&&S.bpm<S.rampTarget){sinceRamp++;
   if(sinceRamp>=every()){sinceRamp=0;S.bpm=clamp(Math.min(S.rampTarget,S.bpm+S.rampStep),30,240);showBpm()}}
  if(sess)sess.max=Math.max(sess.max,S.bpm);
@@ -557,7 +567,8 @@ function frame(){
  if(sess){$('elapsed').textContent=mmss((Date.now()-sess.start)/1000);$('peak').textContent=sess.max}
  requestAnimationFrame(frame)}
 async function start(){endFree();
- ensureAudio();running=true;tick=0;bars=-1; /* 첫 마디는 예비 박: 마디 수·기록·평가에서 뺌 */sinceRamp=0;visQ=[];lastLit=-1;nextT=ac.currentTime+0.08;
+ ensureAudio();running=true;tick=0;bars=-1; /* 첫 마디는 예비 박: 마디 수·기록·평가에서 뺌 */
+ waitPlay=!!mic;waitBeats=[];waitOn=[]; // 듣는 중이면 실제로 치기 시작한 박부터 1마디로 셈sinceRamp=0;visQ=[];lastLit=-1;nextT=ac.currentTime+0.08;
  clearTimeout(stopAt);seqOn=S.seq;seqBeat=0;seqDone=[];repPass=0;if(S.rep){S.bpm=S.repStart;showBpm()}
  if(seqOn){if(S.sel<S.seqFrom||S.sel>S.seqTo)S.sel=S.seqFrom;S.meter=defMeter(S.sel);renderTop();renderLower()}
  sess={id:newId(),start:Date.now(),startBpm:S.bpm,max:S.bpm,ramp:S.ramp,seq:seqOn,from:S.sel};metroTake=newMetroTake();takeSave(metroTake);
@@ -567,7 +578,7 @@ async function start(){endFree();
  $('play').textContent='정지';$('play').classList.add('on');miniTxt();
  try{lock=await navigator.wakeLock?.request('screen')}catch(e){lock=null}
  showRamp()}
-function stop(){$('keys').classList.remove('pre');
+function stop(){$('keys').classList.remove('pre');waitPlay=false;
  running=false;clearInterval(timer);timer=null;visQ=[];
  [...$('keys').children].forEach(k=>k.classList.remove('lit'));
  $('play').textContent='시작';$('play').classList.remove('on');setTimeout(miniTxt);
@@ -781,16 +792,21 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
 
 let free=null,pcHold=0,ring=null,ringPos=0,ringT=0,pendOn=[],pcs=[],pcNew=0,lastGuess=0,freeApplied=true,mic=null,proc=null,msrc=null,mute=null,onsetsL=[],grid=[],barStats=[],evalT=null,lastBar=-1,sinceAuto=0;
 // 듣기(마이크)는 자동 템포와 따로: 켜 두면 연습이 저절로 연습일지에 남아요. 템포는 자동 템포가 켜져 있을 때만 바꿔요.
-function listenUI(failed){const b=$('listenBtn');if(!b)return;const on=!!mic;b.setAttribute('aria-pressed',String(on));
- const wait=on&&ac&&ac.state!=='running';b.textContent=on?(wait?'듣기 대기':'듣는 중'):'듣기 꺼짐';b.title=wait?'화면을 한 번 누르면 듣기 시작해요':on?'누르면 마이크를 꺼요':'누르면 마이크를 켜고 연습을 기록해요';
+let listenOff=false,micBlocked=false,micRetryT=0;
+function listenUI(failed){const b=$('listenBtn');if(!b)return;const on=!!mic;b.setAttribute('aria-pressed',String(on));b.classList.toggle('blocked',!on&&micBlocked&&!listenOff);
+ const wait=on&&ac&&ac.state!=='running';b.textContent=on?(wait?'듣기 대기':'듣는 중'):micBlocked&&!listenOff?'마이크 막힘':'듣기 꺼짐';b.title=!on&&micBlocked&&!listenOff?'마이크가 막혀서 연습이 기록되지 않아요. 브라우저 주소창에서 마이크를 허용해 주세요':wait?'화면을 한 번 누르면 듣기 시작해요':on?'누르면 마이크를 꺼요':'누르면 마이크를 켜고 연습을 기록해요';
  if(failed)toast('마이크를 켤 수 없어요. 브라우저에서 마이크를 허용해 주세요'+(window.claude?' (Claude 앱 안에서는 막혀 있어요)':''),false)}
+let micPending=false;
 async function micToggle(){
  if(mic){micStop();return}
+ if(micPending)return;micPending=true;try{await micStart()}finally{micPending=false}}
+async function micStart(){
  ensureAudio();
  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
- catch(e){mic=null;S.listen=false;saveLocal();listenUI(true);const wantAuto=S.autoT;S.autoT=false;$('autoT').checked=false;$('amsg').hidden=!wantAuto;$('amsg').textContent='이 화면에서는 브라우저가 마이크 사용을 막고 있어요. https://youngakim.github.io/hanon-metronome/ 에서 열어 주세요.';return}
+ catch(e){mic=null;const first=!micBlocked;micBlocked=true;listenUI(first);const wantAuto=S.autoT;S.autoT=false;$('autoT').checked=false;$('amsg').hidden=!wantAuto;$('amsg').textContent='이 화면에서는 브라우저가 마이크 사용을 막고 있어요. https://youngakim.github.io/hanon-metronome/ 에서 열어 주세요.';return}
+ micBlocked=false;mic.getTracks().forEach(t=>t.onended=()=>{if(mic&&!listenOff){micStop(true);micToggle()}});
  msrc=ac.createMediaStreamSource(mic);proc=ac.createScriptProcessor(1024,1,1);mute=ac.createGain();mute.gain.value=0;
- const det=makeDet(t=>{noteN++;onsetsL.push(t);if(onsetsL.length>4000)onsetsL.splice(0,2000);pendOn.push(t)});
+ const det=makeDet(t=>{noteN++;heardWhileWaiting(t);onsetsL.push(t);if(onsetsL.length>4000)onsetsL.splice(0,2000);pendOn.push(t)});
  ring=new Float32Array(ac.sampleRate*4);ringPos=0;pendOn=[];pcs=[];pcNew=0;lastGuess=0;
  proc.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);for(let i=0;i<x.length;i++){ring[ringPos]=x[i];ringPos=(ringPos+1)%ring.length}ringT=e.playbackTime;det(x,e.playbackTime-1024/ac.sampleRate,ac.sampleRate)};
  msrc.connect(proc);proc.connect(mute);mute.connect(ac.destination);
@@ -798,8 +814,8 @@ async function micToggle(){
  evalT=setInterval(evalLive,300);
  $('micBtn').textContent='듣기 멈추기';$('micBtn').classList.add('on');listenUI();
  $('lmsg').textContent='듣는 중이에요. 메트로놈을 켜고 치면 박에 맞는지까지 재요. 이어폰을 써 주세요.'}
-function micStop(){clearInterval(evalT);endFree();try{proc.disconnect();msrc.disconnect();mic.getTracks().forEach(t=>t.stop())}catch(e){}
- mic=null;S.autoT=false;$('autoT').checked=false;listenUI();$('micBtn').textContent='마이크로 듣기';$('micBtn').classList.remove('on');$('lmsg').textContent='듣기를 멈췄어요.'}
+function micStop(restart){clearInterval(evalT);if(!restart)endFree();try{proc.disconnect();msrc.disconnect();mic.getTracks().forEach(t=>t.stop())}catch(e){}
+ mic=null;if(!restart){S.autoT=false;$('autoT').checked=false}listenUI();$('micBtn').textContent='마이크로 듣기';$('micBtn').classList.remove('on');$('lmsg').textContent='듣기를 멈췄어요.'}
 function readPitches(){ // pitch of each new note, then guess the exercise
  const sr=ac.sampleRate,end=ringT; // ringT = time just after the newest sample
  while(pendOn.length&&end>pendOn[0]+0.13){const t=pendOn.shift(),dur=Math.min(0.1,(pendOn[0]?pendOn[0]-t:0.1)-0.012);
@@ -808,7 +824,7 @@ function readPitches(){ // pitch of each new note, then guess the exercise
   const p=pcAt(b,pre,sr,dur);if(p>=0){pcs.push(p);pcNew++;if(pcs.length>48)pcs.shift()}}
  if(pcs.length<24||pcNew<8)return;pcNew=0;
  const g=guessNo(pcs.slice(-24));
- if(g&&g===lastGuess&&g!==S.sel&&S.sel<=31&&Date.now()>pcHold){const prev=S.sel;selectNo(g);pcs=[];lastGuess=0;undoData={kind:'no',prev};toast('하농 '+g+'번을 치고 계신 것 같아 바꿨어요',true);return}
+ if(g&&g===lastGuess&&g!==S.sel&&S.sel<=31&&Date.now()>pcHold){const prev=S.sel;selectNo(g,true);pcs=[];lastGuess=0;undoData={kind:'no',prev};toast('하농 '+g+'번을 치고 계신 것 같아 바꿨어요',true);return}
  lastGuess=g}
 function evalLive(){
  const now=ac.currentTime;try{readPitches()}catch(e){}
@@ -868,10 +884,15 @@ async function saveAnalysis(){
 $('micBtn').onclick=micToggle;
 $('fileBtn').onclick=()=>$('file').click();
 $('file').onchange=e=>analyzeFile(e.target.files[0]);
-$('autoT').onchange=e=>{S.autoT=e.target.checked;sinceAuto=0;$('amsg').hidden=true;if(S.autoT&&!mic){S.listen=true;micToggle()}saveLocal()};
-$('listenBtn').onclick=()=>{if(mic){S.listen=false;micStop()}else{S.listen=true;micToggle()}saveLocal()};
+$('autoT').onchange=e=>{S.autoT=e.target.checked;sinceAuto=0;$('amsg').hidden=true;if(S.autoT&&!mic){listenOff=false;micToggle()}saveLocal()};
+$('listenBtn').onclick=()=>{if(mic){listenOff=true;micStop()}else{listenOff=false;micToggle()}};
 // 브라우저는 화면을 한 번 누르기 전까지 소리 처리를 멈춰 둬요: 첫 터치에 깨움
-['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(ac&&ac.state!=='running')ac.resume().then(()=>listenUI())},true));
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,e=>{if(ac&&ac.state!=='running')ac.resume().then(()=>listenUI());
+ if(!window.claude&&!mic&&!listenOff&&e.target?.id!=='listenBtn'&&Date.now()-micRetryT>5000){micRetryT=Date.now();micToggle()}},true));
+// 다른 앱에 갔다 오거나 화면이 꺼졌다 켜지면 마이크·소리를 다시 살림
+document.addEventListener('visibilitychange',()=>{if(document.hidden||window.claude||listenOff)return;
+ if(ac&&ac.state!=='running')ac.resume().then(()=>listenUI()).catch(()=>{});
+ const dead=mic&&mic.getTracks().some(t=>t.readyState==='ended');if(dead)micStop(true);if(!mic)micToggle();else listenUI()});
 [['autoEvery',1,400],['autoStep',1,20],['autoTarget',30,240]].forEach(([id,a,b])=>$(id).onchange=e=>{S[id]=clamp(Math.round(+e.target.value||DEF[id]),a,b);e.target.value=S[id];sinceAuto=0;saveLocal()});
 [['arun1',1],['arun2',2]].forEach(([id,k])=>$(id).onclick=()=>{const L=runLen();if(!L)return;S.autoEvery=clamp((L-1)*k+1,1,400);sinceAuto=0;saveLocal();renderTop()});
 $('strictSeg').addEventListener('click',()=>setTimeout(()=>{if(lres)showRes(lres,lres.src)}));
@@ -879,7 +900,7 @@ $('lApply').onclick=()=>{if(lres){setBpm(lres.next);toast('메트로놈을 '+lre
 $('lSave').onclick=saveAnalysis;
 $('play').onclick=toggle;
 $('mPlay').onclick=toggle;
-function selectNo(n){if(n<1||n>60||n===S.sel)return;S.sel=n;S.meter=defMeter(n);sinceRamp=0;if(running){tick=0;bars=0;visQ=[]}saveLocal();renderLower();renderTop()}
+function selectNo(n,keep){if(n<1||n>60||n===S.sel)return;S.sel=n;S.meter=defMeter(n);sinceRamp=0;if(running&&!keep){tick=0;bars=0;visQ=[]}saveLocal();renderLower();renderTop()}
 $('sPrev').onclick=()=>selectNo(S.sel-1);
 $('sNext').onclick=()=>selectNo(S.sel+1);
 {const io=new IntersectionObserver(es=>{const vis=es[0].isIntersecting;$('mini').classList.toggle('show',!vis);$('mini').setAttribute('aria-hidden',String(vis))},{threshold:0});io.observe($('bpmBig'))}
@@ -929,8 +950,8 @@ addEventListener('claude:export',e=>e.detail.setRows('#log',sessions.map(s=>({'�
 
 /* ---------- boot ---------- */
 loadLocal();S.accent='bar';S.subSound=true;S.meter=defMeter(S.sel);S.sub=1;if(!S.def90){S.bpm=90;S.def90=true;saveLocal()}if(!S.defVol){S.vol=1;S.defVol=true;saveLocal()}S.perRun=false;S.ramp=false;repApply(); /* 점진 증속은 사용자 요청으로 뺌 */if(window.claude)S.autoT=false;
-const boot=d=>{if(d&&d.S)Object.assign(S,d.S);S.sub=1;S.ramp=false;repApply();if(window.claude||!S.listen)S.autoT=false;renderTop();renderLower();initDb();sbInit();listenUI();
- if(!window.claude&&S.listen!==false)micToggle().then(()=>{if(mic&&S.autoT)$('autoT').checked=true;listenUI()})};
+const boot=d=>{if(d&&d.S)Object.assign(S,d.S);S.sub=1;S.ramp=false;repApply();if(window.claude)S.autoT=false;renderTop();renderLower();initDb();sbInit();listenUI();
+ if(!window.claude)micToggle().then(()=>{if(mic&&S.autoT)$('autoT').checked=true;listenUI()})};
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({S}));
 hot?.ready?hot.ready(boot):boot(hot?.data??{});
