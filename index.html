@@ -377,7 +377,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
    <ul class="log" id="log"></ul>
    <p id="sync">기록을 불러오는 중…</p>
    <div id="sbBox" hidden style="margin:10px 0 6px">
-    <div id="sbOff"><div class="line"><button class="btn p" id="sbNew">이 기기 기록으로 맞추기 시작</button></div>
+    <div id="sbOff"><div class="line"><button class="btn p" id="sbNew">처음 맞추기 시작</button></div><p class="hint" style="color:var(--mute);margin:6px 0 0">다른 기기가 이미 연결돼 있으면 이걸 누르지 말고, 그 기기에서 「다른 기기 연결 링크 복사」로 받은 링크를 여세요.</p>
      <div class="line" style="margin-top:8px"><input id="sbIn" placeholder="다른 기기에서 받은 연결 링크 붙여 넣기" style="flex:1;min-width:0;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px"><button class="btn" id="sbJoin">연결</button></div></div>
     <div id="sbOnBox" hidden class="line"><button class="btn" id="sbCopyBtn">다른 기기 연결 링크 복사</button><button class="btn" id="sbStop">이 기기 맞추기 끄기</button></div>
     <p id="sbMsg" class="hint" style="color:var(--mute)"></p>
@@ -441,7 +441,7 @@ let sbBusy=false,sbTimer=null,sbState='';
 async function sbRpc(fn,args){const r=await fetch(SB.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB.key,'Content-Type':'application/json'},body:JSON.stringify(args)});if(!r.ok)throw new Error(fn+' '+r.status);return r.json()}
 function sbQueue(kind,id,data){if(!sbOn())return;sb.q[kind+'/'+id]={kind,id,data:data||{},deleted:!data};sbSave();clearTimeout(sbTimer);sbTimer=setTimeout(sbSync,1500)}
 function sbQueueAll(){for(const id in pieces)sb.q['piece/'+id]={kind:'piece',id,data:pieces[id],deleted:false};sessions.forEach(x=>{sb.q['session/'+x.id]={kind:'session',id:x.id,data:x,deleted:false}});sbSave()}
-function mergePiece(a,b){if(!a)return b;if(!b)return a;const n=(b.lastAt||0)>(a.lastAt||0)?{...a,...b}:{...b,...a};
+function mergePiece(a,b){if(!a)return b;if(!b)return a;if((a.rev||0)!==(b.rev||0))return (b.rev||0)>(a.rev||0)?b:a;const n=(b.lastAt||0)>(a.lastAt||0)?{...a,...b}:{...b,...a};
  n.best=Math.max(a.best||0,b.best||0);n.count=Math.max(a.count||0,b.count||0);n.secs=Math.max(a.secs||0,b.secs||0);return n}
 async function sbSync(){
  if(!sbOn()||sbBusy)return;sbBusy=true;
@@ -467,10 +467,13 @@ function sbShow(){if(window.claude)return;$('sbBox').hidden=false;
  if(on)$('sync').textContent=sbState==='err'?'기록 저장소에 닿지 못했어요. 이 기기에 저장해 두고 연결되면 다시 맞춰요.':'기록이 연결된 기기(휴대폰·맥북)끼리 자동으로 맞춰져요.'}
 function sbStart(code){sb={code,since:null,q:{}};sbQueueAll();sbSave();sbShow();sbSync()}
 function sbLink(){return location.origin+location.pathname+'#sync='+sb.code}
+function sbHash(){const m=location.hash.match(/sync=([0-9a-f]{32,})/i);
+ if(m){history.replaceState(null,'',location.pathname+location.search);if(m[1].toLowerCase()!==sb.code)sbStart(m[1].toLowerCase())}}
 function sbInit(){
  if(window.claude)return;
- const m=location.hash.match(/sync=([0-9a-f]{32,})/i);
- if(m){history.replaceState(null,'',location.pathname+location.search);if(m[1]!==sb.code)sbStart(m[1].toLowerCase())}
+ sbHash();addEventListener('hashchange',sbHash);
+ // 같은 브라우저의 다른 탭이 연결을 바꾸면 이 탭도 따라감
+ addEventListener('storage',e=>{if(e.key!==SK)return;try{const n=JSON.parse(e.newValue||'null');if(n&&n.code!==sb.code){sb=n;sbShow();sbSync()}}catch(_){}});
  $('sbNew').onclick=()=>{const b=crypto.getRandomValues(new Uint8Array(20));sbStart([...b].map(x=>x.toString(16).padStart(2,'0')).join(''));sbCopy()};
  $('sbJoin').onclick=()=>{const v=($('sbIn').value.match(/[0-9a-f]{32,}/i)||[])[0];if(!v){$('sbMsg').textContent='연결 링크나 코드를 그대로 붙여 넣어 주세요.';return}sbStart(v.toLowerCase());$('sbIn').value=''};
  $('sbCopyBtn').onclick=sbCopy;
@@ -837,13 +840,15 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  if(r.drift!=null&&Math.abs(r.drift)>=3)v.append(r.drift>0?'뒤로 갈수록 빨라져요(서두름). ':'뒤로 갈수록 느려져요. ');
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
-let free=null,pcHold=0,ring=null,ringPos=0,ringT=0,pendOn=[],pcs=[],pcNew=0,lastGuess=0,freeApplied=true,mic=null,proc=null,msrc=null,mute=null,onsetsL=[],grid=[],barStats=[],evalT=null,lastBar=-1,sinceAuto=0;
+let pOk=[],freeCand=null,free=null,pcHold=0,ring=null,ringPos=0,ringT=0,pendOn=[],pcs=[],pcNew=0,lastGuess=0,freeApplied=true,mic=null,proc=null,msrc=null,mute=null,onsetsL=[],grid=[],barStats=[],evalT=null,lastBar=-1,sinceAuto=0;
 // 듣기(마이크)는 자동 템포와 따로: 켜 두면 연습이 저절로 연습일지에 남아요. 템포는 자동 템포가 켜져 있을 때만 바꿔요.
-let listenOff=false,micBlocked=false,micRetryT=0;
+let yielded=false,listenOff=false,micBlocked=false,micRetryT=0;
 function listenUI(failed){const b=$('listenBtn');if(!b)return;const on=!!mic;b.setAttribute('aria-pressed',String(on));b.classList.toggle('blocked',!on&&micBlocked&&!listenOff);
- const wait=on&&ac&&ac.state!=='running';b.textContent=on?(wait?'듣기 대기':'듣는 중'):micBlocked&&!listenOff?'마이크 막힘':'듣기 꺼짐';b.title=!on&&micBlocked&&!listenOff?'마이크가 막혀서 연습이 기록되지 않아요. 브라우저 주소창에서 마이크를 허용해 주세요':wait?'화면을 한 번 누르면 듣기 시작해요':on?'누르면 마이크를 꺼요':'누르면 마이크를 켜고 연습을 기록해요';
+ const wait=on&&ac&&ac.state!=='running';b.textContent=on?(wait?'듣기 대기':'듣는 중'):yielded?'다른 탭에서 들음':micBlocked&&!listenOff?'마이크 막힘':'듣기 꺼짐';b.title=!on&&micBlocked&&!listenOff?'마이크가 막혀서 연습이 기록되지 않아요. 브라우저 주소창에서 마이크를 허용해 주세요':wait?'화면을 한 번 누르면 듣기 시작해요':on?'누르면 마이크를 꺼요':'누르면 마이크를 켜고 연습을 기록해요';
  if(failed)toast('마이크를 켤 수 없어요. 브라우저에서 마이크를 허용해 주세요'+(window.claude?' (Claude 앱 안에서는 막혀 있어요)':''),false)}
 let micPending=false;
+// 같은 브라우저에 메트로놈 탭이 여러 개면 마지막으로 마이크를 켠 탭만 들음(기록이 겹치지 않게)
+const TAB=Math.random().toString(36).slice(2);let bc=null;try{bc=new BroadcastChannel('hanon-mic');bc.onmessage=e=>{if(e.data!==TAB&&mic){endFree();yielded=true;micStop(true)}}}catch(e){}
 async function micToggle(){
  if(mic){micStop();return}
  if(micPending)return;micPending=true;try{await micStart()}finally{micPending=false}}
@@ -851,7 +856,7 @@ async function micStart(){
  ensureAudio();
  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
  catch(e){mic=null;const first=!micBlocked;micBlocked=true;listenUI(first);const wantAuto=S.autoT;S.autoT=false;$('autoT').checked=false;$('amsg').hidden=!wantAuto;$('amsg').textContent='이 화면에서는 브라우저가 마이크 사용을 막고 있어요. https://youngakim.github.io/hanon-metronome/ 에서 열어 주세요.';return}
- micBlocked=false;mic.getTracks().forEach(t=>t.onended=()=>{if(mic&&!listenOff){micStop(true);micToggle()}});
+ micBlocked=false;yielded=false;try{bc&&bc.postMessage(TAB)}catch(e){}mic.getTracks().forEach(t=>t.onended=()=>{if(mic&&!listenOff){micStop(true);micToggle()}});
  msrc=ac.createMediaStreamSource(mic);proc=ac.createScriptProcessor(1024,1,1);mute=ac.createGain();mute.gain.value=0;
  const det=makeDet(t=>{noteN++;heardWhileWaiting(t);onsetsL.push(t);if(onsetsL.length>4000)onsetsL.splice(0,2000);pendOn.push(t)});
  ring=new Float32Array(ac.sampleRate*4);ringPos=0;pendOn=[];pcs=[];pcNew=0;lastGuess=0;
@@ -868,17 +873,25 @@ function readPitches(){ // pitch of each new note, then guess the exercise
  while(pendOn.length&&end>pendOn[0]+0.13){const t=pendOn.shift(),dur=Math.min(0.1,(pendOn[0]?pendOn[0]-t:0.1)-0.012);
   const pre=Math.round(0.11*sr),n=pre+Math.round(0.12*sr),back=Math.round((end-t)*sr)+pre;if(back>ring.length)continue;
   const b=new Float32Array(n);for(let i=0;i<n;i++)b[i]=ring[(ringPos-back+i+ring.length*2)%ring.length];
-  const p=pcAt(b,pre,sr,dur);if(p>=0){pcs.push(p);pcNew++;if(pcs.length>48)pcs.shift()}}
+  const p=pcAt(b,pre,sr,dur);pOk.push({t,ok:p>=0});if(pOk.length>200)pOk.shift();if(p>=0){pcs.push(p);pcNew++;if(pcs.length>48)pcs.shift()}}
  if(pcs.length<24||pcNew<8)return;pcNew=0;
  const g=guessNo(pcs.slice(-24));
  if(g&&g===lastGuess&&g!==S.sel&&S.sel<=31&&Date.now()>pcHold){const prev=S.sel;selectNo(g,true);pcs=[];lastGuess=0;undoData={kind:'no',prev};toast('하농 '+g+'번을 치고 계신 것 같아 바꿨어요',true);return}
  lastGuess=g}
+// 피아노로 하농을 치는 소리인지: 음 간격이 16분음표 격자에 잘 맞고, 음 높이가 또렷하고, 속도가 말이 되고, 두 번 연속 비슷한 속도
+function playedStats(now){const r=freeStats(onsetsL.filter(t=>t>now-12));if(!r)return null;
+ const ps=pOk.filter(x=>x.t>now-12),clear=ps.length>=8?ps.filter(x=>x.ok).length/ps.length:0;
+ const ok=r.fit>=0.6&&r.score>=40&&r.bpm>=40&&r.bpm<=200&&clear>=0.6;
+ if(!ok){freeCand=null;return null}
+ if(free)return r;
+ const same=freeCand&&now-freeCand.t<3&&Math.abs(freeCand.bpm-r.bpm)<=r.bpm*0.08;freeCand={t:now,bpm:r.bpm};
+ return same?r:null}
 function evalLive(){
  const now=ac.currentTime;try{readPitches()}catch(e){}
  if(armed)armCheck(now);
  if(!running){ // free play: steadiness of the last 12 seconds; when playing pauses, set the recommended tempo
   const last=onsetsL[onsetsL.length-1]||0;
-  if(now-last<1.5){const r=freeStats(onsetsL.filter(t=>t>now-12));if(r){showRes(r,'mic');freeApplied=false;
+  if(now-last<1.5){const r=playedStats(now);if(r){showRes(r,'mic');freeApplied=false;
     if(free&&now-free.last>20)endFree();
     if(!free){free=newFreeTake(r,now);takeSave(free)}
     free.last=now;free.scores.push(r.score);free.bpms.push(r.bpm);
