@@ -536,6 +536,12 @@ function click(t,lv){
  const pk=[0.28,0.6,1][lv],len=lv===2?0.07:0.045;
  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(pk,t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+len);
  o.connect(g);g.connect(master);o.start(t);o.stop(t+len+0.02)}
+// 속도가 바뀐 뒤 첫 박: 빨라지면 높은 종, 느려지면 낮은 종(부드러운 종소리 배음)
+let tempoChg=0,bellTimes=[];
+function bell(t,up){const f0=up?1318.5:659.3; // E6 / E5
+ [[1,0.55,1.2],[2.76,0.22,0.5],[5.4,0.1,0.25],[2,0.12,0.8]].forEach(([r,a,d])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f0*r;
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(a,t+0.004);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+0.05)});
+ bellTimes.push(t);if(bellTimes.length>8)bellTimes.shift()}
 function level(i){const beat=i%S.sub===0;
  if(S.accent==='none')return beat?1:(S.sub>1?0:1);
  if(!beat)return 0;
@@ -548,7 +554,7 @@ const per=()=>S.meter*S.sub;
 function sched(){
  while(nextT<ac.currentTime+0.12){
   const i=tick%per(),lv=level(i);
-  if(S.subSound||i%S.sub===0)click(nextT,lv);
+  if(tempoChg&&i===0){bell(nextT,tempoChg>0);tempoChg=0}else if(S.subSound||i%S.sub===0)click(nextT,lv);
   if(waitPlay){waitBeats.push(nextT);if(waitBeats.length>64)waitBeats.shift()}visQ.push({t:nextT,i});if(mic&&bars>=0)for(let k=0;k<4/S.sub;k++)grid.push({t:nextT+k*60/S.bpm/4,bar:bars});
   nextT+=60/S.bpm/S.sub;tick++;
   const pre=bars<0;if(tick%per()===0)onBar();
@@ -561,10 +567,10 @@ function beatDone(){seqBeat++;const L=runBeats();
  if(!L||seqBeat<L-(S.rep&&!lastPass?S.meter:0)+S.seqGap)return;
  seqDone.push(S.sel);
  if(metroTake){const t=metroTake;metroTake=null;t.stage='final';takeFinish(t)}
- if(S.rep&&repPass===0){repPass=1;S.bpm=clamp(S.repStart+S.repStep,30,240)}
+ if(S.rep&&repPass===0){repPass=1;const nb=clamp(S.repStart+S.repStep,30,240);tempoChg=Math.sign(nb-S.bpm);S.bpm=nb}
  else{
   if(S.sel>=S.seqTo){seqOn=false;stopAt=setTimeout(()=>{if(running)stop()},Math.max(0,(nextT-ac.currentTime)*1000));return}
-  S.sel++;if(S.rep){repPass=0;S.bpm=S.repStart}}
+  S.sel++;if(S.rep){repPass=0;tempoChg=Math.sign(S.repStart-S.bpm);S.bpm=S.repStart}}
  if(S.rep)setTimeout(showBpm,Math.max(0,(nextT-ac.currentTime)*1000));
  seqBeat=0;tick=0;S.meter=defMeter(S.sel);metroTake=newMetroTake();takeSave(metroTake);
  setTimeout(()=>{if(running){renderTop();renderLower()}},Math.max(0,(nextT-ac.currentTime)*1000))}
@@ -679,7 +685,7 @@ function seg(id,opts,key){
   if(running){tick=0;visQ=[]}
   saveLocal();renderTop()}}
 function showBpm(){$('bpmBig').textContent=S.bpm;$('bpm').value=S.bpm;$('mBpm').textContent=S.bpm}
-function setBpm(v){S.bpm=clamp(Math.round(+v||90),30,240);showBpm();if(!running)seqInfo();if(sess)sess.max=Math.max(sess.max,S.bpm);saveLocal();showRamp()}
+function setBpm(v){const ob=S.bpm;S.bpm=clamp(Math.round(+v||90),30,240);if(running&&S.bpm!==ob)tempoChg=Math.sign(S.bpm-ob);showBpm();if(!running)seqInfo();if(sess)sess.max=Math.max(sess.max,S.bpm);saveLocal();showRamp()}
 function repApply(){S.seq=!!S.rep;S.seqGap=0;if(S.rep){S.seqFrom=1;S.seqTo=31}} // 지금 번호부터 이어서, 길이를 아는 마지막 31번까지
 function repUI(){$('rep').checked=!!S.rep;$('repStep').value=S.repStep;$('repStart').value=S.repStart;
  [...$('repSeg').children].forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.g===S.repGroup)))}
@@ -864,7 +870,7 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
 // 새 버전이 올라오면, 치고 있지 않을 때 저절로 새로고침(예전 버전이 남아 기록을 어지럽히지 않게)
-const APPV='2026-12-22-17h40';
+const APPV='2026-12-22-17h45';
 async function checkVersion(){if(window.claude||location.protocol!=='https:')return;
  try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(!m||m[1]===APPV)return;
@@ -921,7 +927,7 @@ async function micStart(){
  catch(e){mic=null;const first=!micBlocked;micBlocked=true;listenUI(first);const wantAuto=S.autoT;S.autoT=false;$('autoT').checked=false;$('amsg').hidden=!wantAuto;$('amsg').textContent='이 화면에서는 브라우저가 마이크 사용을 막고 있어요. https://youngakim.github.io/hanon-metronome/ 에서 열어 주세요.';return}
  micBlocked=false;yielded=false;try{bc&&bc.postMessage(TAB)}catch(e){}mic.getTracks().forEach(t=>t.onended=()=>{if(mic&&!listenOff){micStop(true);micToggle()}});
  msrc=ac.createMediaStreamSource(mic);proc=ac.createScriptProcessor(1024,1,1);mute=ac.createGain();mute.gain.value=0;
- const det=makeDet(t=>{if(playing)return;noteN++;heardWhileWaiting(t);onsetsL.push(t);if(onsetsL.length>4000)onsetsL.splice(0,2000);pendOn.push(t)});
+ const det=makeDet(t=>{if(playing||bellTimes.some(b=>t>b-0.02&&t<b+0.25))return;noteN++;heardWhileWaiting(t);onsetsL.push(t);if(onsetsL.length>4000)onsetsL.splice(0,2000);pendOn.push(t)});
  ring=new Float32Array(ac.sampleRate*4);ringPos=0;pendOn=[];pcs=[];pcNew=0;lastGuess=0;
  proc.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);for(let i=0;i<x.length;i++){ring[ringPos]=x[i];ringPos=(ringPos+1)%ring.length}ringT=e.playbackTime;det(x,e.playbackTime-1024/ac.sampleRate,ac.sampleRate)};
  msrc.connect(proc);proc.connect(mute);mute.connect(ac.destination);
