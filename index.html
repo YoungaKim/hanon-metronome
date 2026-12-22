@@ -44,7 +44,8 @@ h1{font:800 clamp(26px,4vw,40px)/1.05 Archivo,"Noto Sans KR",sans-serif;margin:0
 
 /* keys strip */
 .felt{height:8px;background:var(--felt);border-radius:4px 4px 0 0;margin-top:18px}
-#keys{display:grid;gap:4px;height:clamp(110px,16vw,150px);background:#000;padding:4px;border-radius:0 0 10px 10px}
+#keys.pre{opacity:.55}
+#keys{display:grid;gap:4px;height:clamp(70px,9vw,110px);background:#000;padding:4px;border-radius:0 0 10px 10px}
 .k{background:var(--keyoff);border-radius:0 0 7px 7px;position:relative;transition:background .05s}
 .k.beat{background:#fffdf6}
 .k.bar::after{content:"";position:absolute;left:50%;bottom:12px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--felt)}
@@ -74,7 +75,8 @@ h1{font:800 clamp(26px,4vw,40px)/1.05 Archivo,"Noto Sans KR",sans-serif;margin:0
 .sw{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
 .sw input{width:22px;height:22px;accent-color:var(--felt)}
 #vol{flex:1;accent-color:var(--felt);height:32px}
-.ramp{border-top:1px solid #333336;padding-top:14px;display:grid;gap:10px}
+.ramp{border-top:1px solid #333336;padding-top:12px;display:grid;gap:8px}
+.ramp .row{display:flex;align-items:center;gap:10px}
 .ramp h2{font:700 18px/1.2 Archivo,"Noto Sans KR",sans-serif;margin:0;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .trio label{display:grid;gap:4px;font-size:13px;color:var(--ivmute)}
@@ -189,28 +191,28 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
  #bpmBig{font-size:64px;min-width:2.6ch}
  .unit{font-size:0}.unit b{font-size:15px}
  .step{gap:5px}
- .rb{min-width:40px;height:40px;padding:0 8px;font-size:15px;border-radius:10px}
+ .rb{min-width:40px;height:38px;padding:0 8px;font-size:15px;border-radius:10px}
  #bpm{margin:2px 0 0;height:26px}
  .felt{height:5px;margin-top:2px}
- #keys{height:46px;padding:3px;gap:3px}
+ #keys{height:36px;padding:3px;gap:3px}
  .go{margin-top:8px;gap:8px}
  #play,#tap,#listenBtn{height:48px}
- .go{flex-wrap:nowrap}
+ .go{flex-wrap:nowrap;margin-top:4px}
  #play{flex:1 1 0;min-width:0}
  #tap,#listenBtn{padding:0 12px;font-size:15px}
  #play{font-size:18px}
  .hero{gap:10px}
- .panel{padding:10px 12px;gap:8px}
- .ramp{padding-top:8px;gap:6px}
+ .panel{padding:8px 12px;gap:6px}
+ .ramp{padding-top:6px;gap:5px}
  .ramp h2{font-size:16px}
  .sw{min-height:34px}
  .trio{gap:6px}
  .trio label{font-size:12px;gap:2px}
- .trio input{height:38px}
+ .trio input{height:34px}
  .ramp .rb{height:34px;font-size:13px!important}
  #runInfo{display:none}
  .ramp .row{display:flex;align-items:center;gap:8px}
- .seg button{min-height:34px;padding:0 10px;font-size:14px}
+ .seg button{min-height:32px;padding:0 10px;font-size:14px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -242,11 +244,6 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
      <span>연습 시간 <b id="elapsed" class="num">0:00</b></span>
      <span id="peakWrap">최고 도달 <b id="peak" class="num">-</b></span>
     </div>
-    <div class="go">
-     <button id="play">시작</button>
-     <button id="tap">탭 템포</button>
-     <button id="listenBtn" aria-pressed="false">듣기 꺼짐</button>
-    </div>
     <div id="save" role="region" aria-label="연습 기록 저장">
      <p id="saveTxt"></p>
      <div class="line">
@@ -265,6 +262,14 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
    <div class="panel">
     <div class="line"><span class="lab">음량</span><input type="range" id="vol" min="0" max="1" step="0.05" aria-label="음량"></div>
     <div class="ramp">
+     <h2>반복 연습 <label class="sw" style="font:500 15px 'Noto Sans KR',sans-serif"><input type="checkbox" id="rep"> 켜기</label></h2>
+     <div class="row"><span class="lab">묶음</span><div class="seg" id="repSeg"><button type="button" data-g="1" aria-pressed="false">1~20번</button><button type="button" data-g="21" aria-pressed="false">21~31번</button></div></div>
+     <div class="trio">
+      <label>시작 BPM<input type="number" id="repStart" min="30" max="240" inputmode="numeric"></label>
+      <label>두 번째에 올릴 BPM<input type="number" id="repStep" min="0" max="40" inputmode="numeric"></label>
+     </div>
+    </div>
+    <div class="ramp" hidden>
      <h2>점진 증속 <label class="sw" style="font:500 15px 'Noto Sans KR',sans-serif"><input type="checkbox" id="ramp"> 켜기</label></h2>
      <div class="trio">
       <label>마디마다<input type="number" id="rampEvery" min="1" max="400" inputmode="numeric"></label>
@@ -285,6 +290,11 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
      <div class="line"><button type="button" class="rb" id="arun1" style="font:700 15px 'Noto Sans KR',sans-serif">한 번 칠 때마다</button><button type="button" class="rb" id="arun2" style="font:700 15px 'Noto Sans KR',sans-serif">두 번 칠 때마다</button></div>
      <div class="row"><span class="lab">기준</span><div class="seg" id="strictSeg"></div></div>
      <p id="amsg" class="hint" hidden></p>
+    </div>
+    <div class="go">
+     <button id="play">시작</button>
+     <button id="tap">탭 템포</button>
+     <button id="listenBtn" aria-pressed="false">듣기 꺼짐</button>
     </div>
     <p class="hint" hidden>스페이스: 시작·정지 · 위·아래 화살표: BPM ±1. 아이폰은 무음 스위치를 끄면 소리가 나요.</p>
    </div>
@@ -346,7 +356,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
      <label>이 번호 목표 템포<input type="number" id="dGoalIn" min="30" max="240" inputmode="numeric"></label>
      <label style="grid-column:1/-1">한 번 치는 4분음표 수 (예: 4/4로 29마디면 116)<input type="number" id="dBarsIn" min="1" max="1600" inputmode="numeric" placeholder="판본 보고 입력"></label>
     </div>
-    <div class="line"><button class="btn" id="dSave">수정 저장</button><button class="btn p" id="dUse">목표 템포로 증속 설정</button></div>
+    <div class="line"><button class="btn" id="dSave">수정 저장</button><button class="btn p" id="dUse" hidden>목표 템포로 증속 설정</button></div>
    </div>
    <h2 class="sec" style="margin-top:26px;font-size:24px">최근 연습</h2>
    <ul class="log" id="log"></ul>
@@ -381,17 +391,17 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PARTS=[{name:'1부 · 손가락 준비 (1~20번)',a:1,b:20},{name:'2부 · 심화 연습 (21~38번), 음계·아르페지오 (39~43번)',a:21,b:43},{name:'3부 · 명인 연습 (44~60번)',a:44,b:60}];
 const LS='hanon-metronome-v1';
-const DEF={listen:true,bpm:90,meter:2,sub:4,accent:'bar',subSound:true,vol:1,ramp:false,rampEvery:8,rampStep:2,rampTarget:108,sel:1,autoT:false,strict:75,autoEvery:8,autoStep:2,autoTarget:108,perRun:false,seq:false,seqFrom:1,seqTo:31,seqGap:0};
+const DEF={rep:false,repGroup:1,repStep:4,repStart:90,listen:true,bpm:90,meter:2,sub:4,accent:'bar',subSound:true,vol:1,ramp:false,rampEvery:8,rampStep:2,rampTarget:108,sel:1,autoT:false,strict:75,autoEvery:8,autoStep:2,autoTarget:108,perRun:false,seq:false,seqFrom:1,seqTo:31,seqGap:0};
 const S=Object.assign({},DEF);
 let pieces={};      // id -> {schema,kind,book,no,best,goal,last,lastAt,count,secs}
 let sessions=[];    // {schema,id,piece,kind,no,at,startBpm,endBpm,secs,clean,ramp,meter,sub}
 let db=null,live=false;
 const TITLES={39:'24조 장·단음계',40:'반음계',41:'24조 아르페지오',42:'감7화음 아르페지오',43:'속7화음 아르페지오'};
 // 길이는 4분음표 수로 저장: 박자 설정과 상관없이 같은 길이. 1~30번: 상행 14 + 하행 14 + 끝음 1 = 29마디 (1~20번 2/4, 21~30번 4/4)
-const defMeter=n=>n<=20?2:4;
+const defMeter=n=>n<=20?2:n===31?3:4;
 // 1~20번 실제 마디 수(Schirmer판, 반복 없이): Mutopia 악보에서 셈
 const BARS={1:30,12:30,17:28,20:31};
-const defBeats=n=>n<=20?(BARS[n]||29)*2:n<=30?29*4:null;
+const defBeats=n=>n<=20?(BARS[n]||29)*2:n<=30?29*4:n===31?90:null; // 31번: 3/4 30마디(Schirmer 스캔에서 셈)
 const runBeats=()=>{const p=piece(S.sel);return p.beats??(p.bars?p.bars*defMeter(S.sel):defBeats(S.sel))};
 const runLen=()=>{const b=runBeats();return b?Math.max(1,Math.round(b/S.meter)):null};
 const every=()=>S.rampEvery;
@@ -514,17 +524,24 @@ function sched(){
  while(nextT<ac.currentTime+0.12){
   const i=tick%per(),lv=level(i);
   if(S.subSound||i%S.sub===0)click(nextT,lv);
-  visQ.push({t:nextT,i});if(mic)for(let k=0;k<4/S.sub;k++)grid.push({t:nextT+k*60/S.bpm/4,bar:bars});
+  visQ.push({t:nextT,i});if(mic&&bars>=0)for(let k=0;k<4/S.sub;k++)grid.push({t:nextT+k*60/S.bpm/4,bar:bars});
   nextT+=60/S.bpm/S.sub;tick++;
-  if(tick%per()===0)onBar();
-  if(tick%S.sub===0&&seqOn)beatDone();
+  const pre=bars<0;if(tick%per()===0)onBar();
+  if(tick%S.sub===0&&seqOn&&!pre)beatDone();
  }}
-let seqOn=false,seqBeat=0,seqDone=[],stopAt=null;
+let repPass=0,seqOn=false,seqBeat=0,seqDone=[],stopAt=null;
 function beatDone(){seqBeat++;const L=runBeats();
- if(!L||seqBeat<L+S.seqGap)return;
+ // 반복 연습: 번호마다 시작 BPM으로 한 번, 올린 BPM으로 한 번 더 치고 다음 번호로. 뒤에 이어 칠 게 있으면 마지막 마디는 건너뜀
+ const lastPass=!S.rep||(repPass>=1&&S.sel>=S.seqTo);
+ if(!L||seqBeat<L-(S.rep&&!lastPass?S.meter:0)+S.seqGap)return;
  seqDone.push(S.sel);
- if(S.sel>=S.seqTo){seqOn=false;stopAt=setTimeout(()=>{if(running)stop()},Math.max(0,(nextT-ac.currentTime)*1000));return}
- S.sel++;seqBeat=0;tick=0;S.meter=defMeter(S.sel);
+ if(metroTake){const t=metroTake;metroTake=null;t.stage='final';takeFinish(t)}
+ if(S.rep&&repPass===0){repPass=1;S.bpm=clamp(S.repStart+S.repStep,30,240)}
+ else{
+  if(S.sel>=S.seqTo){seqOn=false;stopAt=setTimeout(()=>{if(running)stop()},Math.max(0,(nextT-ac.currentTime)*1000));return}
+  S.sel++;if(S.rep){repPass=0;S.bpm=S.repStart}}
+ if(S.rep)setTimeout(showBpm,Math.max(0,(nextT-ac.currentTime)*1000));
+ seqBeat=0;tick=0;S.meter=defMeter(S.sel);metroTake=newMetroTake();takeSave(metroTake);
  setTimeout(()=>{if(running){renderTop();renderLower()}},Math.max(0,(nextT-ac.currentTime)*1000))}
 function onBar(){bars++;
  if(S.ramp&&!(mic&&S.autoT)&&S.bpm<S.rampTarget){sinceRamp++;
@@ -536,12 +553,12 @@ function frame(){
  if(!running)return;
  let lit=-1;while(visQ.length&&visQ[0].t<=ac.currentTime){lit=visQ.shift().i}
  if(lit>=0&&lit!==lastLit){const ks=$('keys').children;if(ks[lastLit])ks[lastLit].classList.remove('lit');if(ks[lit])ks[lit].classList.add('lit');lastLit=lit}
- if(seqOn||sess?.seq){const L=runLen();$('barNo').textContent=S.sel+'번 · '+(L?Math.min(L,Math.floor(seqBeat/S.meter)+1)+'/'+L:Math.floor(seqBeat/S.meter)+1)}else{const L=runLen();$('barNo').textContent=L?((bars%L)+1)+'/'+L+(bars>=L?' · '+(Math.floor(bars/L)+1)+'번째':''):bars+1}
+ $('keys').classList.toggle('pre',bars<0);if(bars<0)$('barNo').textContent='예비 박';else if(seqOn||sess?.seq){const L=runLen();$('barNo').textContent=S.sel+'번 · '+(L?Math.min(L,Math.floor(seqBeat/S.meter)+1)+'/'+L:Math.floor(seqBeat/S.meter)+1)}else{const L=runLen();$('barNo').textContent=L?((bars%L)+1)+'/'+L+(bars>=L?' · '+(Math.floor(bars/L)+1)+'번째':''):bars+1}
  if(sess){$('elapsed').textContent=mmss((Date.now()-sess.start)/1000);$('peak').textContent=sess.max}
  requestAnimationFrame(frame)}
 async function start(){endFree();
- ensureAudio();running=true;tick=0;bars=0;sinceRamp=0;visQ=[];lastLit=-1;nextT=ac.currentTime+0.08;
- clearTimeout(stopAt);seqOn=S.seq;seqBeat=0;seqDone=[];
+ ensureAudio();running=true;tick=0;bars=-1; /* 첫 마디는 예비 박: 마디 수·기록·평가에서 뺌 */sinceRamp=0;visQ=[];lastLit=-1;nextT=ac.currentTime+0.08;
+ clearTimeout(stopAt);seqOn=S.seq;seqBeat=0;seqDone=[];repPass=0;if(S.rep){S.bpm=S.repStart;showBpm()}
  if(seqOn){if(S.sel<S.seqFrom||S.sel>S.seqTo)S.sel=S.seqFrom;S.meter=defMeter(S.sel);renderTop();renderLower()}
  sess={id:newId(),start:Date.now(),startBpm:S.bpm,max:S.bpm,ramp:S.ramp,seq:seqOn,from:S.sel};metroTake=newMetroTake();takeSave(metroTake);
  $('save').classList.remove('show');
@@ -550,7 +567,7 @@ async function start(){endFree();
  $('play').textContent='정지';$('play').classList.add('on');miniTxt();
  try{lock=await navigator.wakeLock?.request('screen')}catch(e){lock=null}
  showRamp()}
-function stop(){
+function stop(){$('keys').classList.remove('pre');
  running=false;clearInterval(timer);timer=null;visQ=[];
  [...$('keys').children].forEach(k=>k.classList.remove('lit'));
  $('play').textContent='시작';$('play').classList.remove('on');setTimeout(miniTxt);
@@ -565,10 +582,10 @@ const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const BAR_EVAL=16;let metroTake=null,noteN=0,lastFinalT=-99;
 function takeDoc(t){const secs=Math.round(t.secs()),sc=t.scores.length?Math.round(mean(t.scores.slice(-64))):null;
  const end=t.mode==='metro'?(t.max||S.bpm):(t.bpms.length?Math.round(med(t.bpms.slice(-10))):t.startBpm);
- const d={schema:1,id:t.id,kind:'hanon',piece:pid(t.no),no:t.no,at:t.at,startBpm:t.startBpm,endBpm:end,secs,clean:t.stage!=='start'&&sc!=null&&sc>=S.strict,ramp:!!t.ramp,meter:defMeter(t.no),sub:1,stage:t.stage,bars:Math.floor(t.bars())};
+ const d={schema:1,id:t.id,kind:'hanon',piece:pid(t.no),no:t.no,at:t.at,startBpm:t.startBpm,endBpm:end,secs,clean:t.stage!=='start'&&sc!=null&&sc>=S.strict,ramp:!!t.ramp,meter:defMeter(t.no),sub:1,stage:t.stage,bars:Math.max(0,Math.floor(t.bars()))};
  if(sc!=null&&t.stage!=='start'){d.score=sc;d.source='mic'}if(t.mode==='free')d.free=true;if(t.live)d.partial=true;return d}
 let logT=null;const takeSave=t=>{const r=putSession(takeDoc(t));clearTimeout(logT);logT=setTimeout(renderLower,200);return r};
-function takeStep(t){const b=t.bars(),L=runLen();t.no=S.sel;
+function takeStep(t){const b=t.bars(),L=(t.mode==='metro'&&seqOn)?null:runLen();t.no=S.sel;
  if(t.stage==='start'&&b>=BAR_EVAL){t.stage='mid';takeSave(t)}
  if(L&&b>=L){t.stage='final';takeFinish(t);return true}
  return false}
@@ -582,7 +599,7 @@ async function takeFinish(t){
  await putSession(d);await putPiece(p);renderLower();
  if(d.stage==='final')lastFinalT=ac?ac.currentTime:0;
  toast((d.stage==='final'?'최종 평가':'연습일지에 저장')+': 하농 '+d.no+'번 · '+(d.startBpm===d.endBpm?d.endBpm:d.startBpm+'→'+d.endBpm)+' BPM · '+mmss(d.secs)+(d.score!=null?' · 고르기 '+d.score+'점':''),true)}
-function newMetroTake(){return {id:newId(),mode:'metro',at:Date.now(),t0:Date.now(),no:S.sel,startBpm:S.bpm,max:S.bpm,bpms:[],scores:[],stage:'start',live:true,ramp:S.ramp,b0:bars,
+function newMetroTake(){return {id:newId(),mode:'metro',at:Date.now(),t0:Date.now(),no:S.sel,startBpm:S.bpm,max:S.bpm,bpms:[],scores:[],stage:'start',live:true,ramp:S.ramp,b0:Math.max(bars,0),
  secs(){return (Date.now()-this.t0)/1000},bars(){return bars-this.b0}}}
 function newFreeTake(r,now){const inWin=onsetsL.filter(t=>t>now-12).length;
  return {id:newId(),mode:'free',at:Date.now()-r.secs*1000,t0:now-r.secs,last:now,n0:now-lastFinalT<12?noteN:noteN-inWin,no:S.sel,startBpm:r.bpm,bpms:[],scores:[],stage:'start',live:true,
@@ -604,6 +621,9 @@ function seg(id,opts,key){
   saveLocal();renderTop()}}
 function showBpm(){$('bpmBig').textContent=S.bpm;$('bpm').value=S.bpm;$('mBpm').textContent=S.bpm}
 function setBpm(v){S.bpm=clamp(Math.round(+v||90),30,240);showBpm();if(!running)seqInfo();if(sess)sess.max=Math.max(sess.max,S.bpm);saveLocal();showRamp()}
+function repApply(){S.seq=!!S.rep;S.seqGap=0;if(S.rep){S.seqFrom=S.repGroup===21?21:1;S.seqTo=S.repGroup===21?31:20}}
+function repUI(){$('rep').checked=!!S.rep;$('repStep').value=S.repStep;$('repStart').value=S.repStart;
+ [...$('repSeg').children].forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.g===S.repGroup)))}
 function showRamp(){
  const st=sess?sess.startBpm:S.bpm,span=Math.max(1,S.rampTarget-st);
  const pct=S.ramp?clamp((S.bpm-st)/span*100,0,100):0;$('rampFill').style.width=(S.bpm>=S.rampTarget&&S.ramp?100:pct)+'%';
@@ -620,7 +640,7 @@ function renderTop(){
  $('rampEvery').value=S.rampEvery;$('rampEvery').disabled=false;$('runInfo').textContent=runLen()?'하농 '+S.sel+'번 한 번 = '+runLen()+'마디':'이 번호는 길이를 입력해 주세요';$('rampStep').value=S.rampStep;$('rampTarget').value=S.rampTarget;
  $('autoT').checked=S.autoT;$('autoEvery').value=S.autoEvery;$('autoStep').value=S.autoStep;$('autoTarget').value=S.autoTarget;
  seg('strictSeg',[[65,'느슨하게'],[75,'보통'],[85,'엄격하게']],'strict');
- showBpm();renderKeys();showRamp()}
+ showBpm();renderKeys();showRamp();repUI()}
 function seqInfo(){if(!$('seqTxt'))return;
  let beats=0,miss=[];for(let n=S.seqFrom;n<=S.seqTo;n++){const p=piece(n),b=p.beats??(p.bars?p.bars*defMeter(n):defBeats(n));if(b)beats+=b+S.seqGap;else miss.push(n)}
  const t=$('seqTxt');
@@ -768,7 +788,7 @@ async function micToggle(){
  if(mic){micStop();return}
  ensureAudio();
  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
- catch(e){mic=null;S.listen=false;saveLocal();listenUI(true);S.autoT=false;$('autoT').checked=false;$('amsg').hidden=false;$('amsg').textContent='이 화면에서는 브라우저가 마이크 사용을 막고 있어요. https://youngakim.github.io/hanon-metronome/ 에서 열어 주세요.';return}
+ catch(e){mic=null;S.listen=false;saveLocal();listenUI(true);const wantAuto=S.autoT;S.autoT=false;$('autoT').checked=false;$('amsg').hidden=!wantAuto;$('amsg').textContent='이 화면에서는 브라우저가 마이크 사용을 막고 있어요. https://youngakim.github.io/hanon-metronome/ 에서 열어 주세요.';return}
  msrc=ac.createMediaStreamSource(mic);proc=ac.createScriptProcessor(1024,1,1);mute=ac.createGain();mute.gain.value=0;
  const det=makeDet(t=>{noteN++;onsetsL.push(t);if(onsetsL.length>4000)onsetsL.splice(0,2000);pendOn.push(t)});
  ring=new Float32Array(ac.sampleRate*4);ringPos=0;pendOn=[];pcs=[];pcNew=0;lastGuess=0;
@@ -895,6 +915,9 @@ $('imp').onclick=async()=>{let j;try{j=JSON.parse($('moveTxt').value)}catch(e){$
 $('parts').onclick=e=>{const c=e.target.closest('.cell');if(!c)return;selectNo(+c.dataset.n);
  if(innerWidth<900)$('top').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
 $('dSave').onclick=async()=>{const p={...piece(S.sel)};p.best=clamp(Math.round(+$('dBestIn').value||0),0,240);p.goal=clamp(Math.round(+$('dGoalIn').value||108),30,240);{const b=Math.round(+$('dBarsIn').value);delete p.bars;p.beats=b>0?clamp(b,1,1600):null;if(p.beats===defBeats(S.sel))delete p.beats}p.lastAt=Date.now();await putPiece(p);renderLower();renderTop();toast('하농 '+S.sel+'번 수정 저장',false)};
+$('rep').onchange=e=>{S.rep=e.target.checked;repApply();if(S.rep&&!running&&(S.sel<S.seqFrom||S.sel>S.seqTo))selectNo(S.seqFrom);saveLocal();repUI()};
+$('repSeg').onclick=e=>{const g=+e.target.dataset?.g;if(!g)return;S.repGroup=g;repApply();if(!running)selectNo(S.seqFrom);saveLocal();repUI()};
+[['repStep',0,40],['repStart',30,240]].forEach(([id,a,b])=>$(id).onchange=e=>{const v=Math.round(+e.target.value);S[id]=Number.isFinite(v)&&e.target.value!==''?clamp(v,a,b):DEF[id];e.target.value=S[id];saveLocal()});
 $('dUse').onclick=()=>{const p=piece(S.sel);S.rampTarget=p.goal;S.ramp=true;if(p.best&&!running)setBpm(Math.max(40,p.best-8));saveLocal();renderTop();toast('목표 '+p.goal+' BPM으로 점진 증속을 켰어요',false)};
 addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,button')&&e.code!=='Space')return;
  if(e.target.closest('input,textarea,select'))return;
@@ -905,8 +928,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running&&
 addEventListener('claude:export',e=>e.detail.setRows('#log',sessions.map(s=>({'날짜':new Date(s.at).toLocaleString('ko-KR'),'번호':'하농 '+s.no+'번','시작 BPM':String(s.startBpm),'도달 BPM':String(s.endBpm),'시간':mmss(+s.secs||0),'상태':s.clean?'깔끔':'연습 중'}))));
 
 /* ---------- boot ---------- */
-loadLocal();S.accent='bar';S.subSound=true;S.meter=defMeter(S.sel);S.sub=1;if(!S.def90){S.bpm=90;S.def90=true;saveLocal()}if(!S.defVol){S.vol=1;S.defVol=true;saveLocal()}S.perRun=false;S.seq=false;if(window.claude)S.autoT=false;
-const boot=d=>{if(d&&d.S)Object.assign(S,d.S);S.sub=1;S.seq=false;if(window.claude||!S.listen)S.autoT=false;renderTop();renderLower();initDb();sbInit();listenUI();
+loadLocal();S.accent='bar';S.subSound=true;S.meter=defMeter(S.sel);S.sub=1;if(!S.def90){S.bpm=90;S.def90=true;saveLocal()}if(!S.defVol){S.vol=1;S.defVol=true;saveLocal()}S.perRun=false;S.ramp=false;repApply(); /* 점진 증속은 사용자 요청으로 뺌 */if(window.claude)S.autoT=false;
+const boot=d=>{if(d&&d.S)Object.assign(S,d.S);S.sub=1;S.ramp=false;repApply();if(window.claude||!S.listen)S.autoT=false;renderTop();renderLower();initDb();sbInit();listenUI();
  if(!window.claude&&S.listen!==false)micToggle().then(()=>{if(mic&&S.autoT)$('autoT').checked=true;listenUI()})};
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({S}));
