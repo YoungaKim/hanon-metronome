@@ -425,10 +425,12 @@ async function initDb(){
 /* ---------- audio ---------- */
 let ac=null,master=null;
 function ensureAudio(){
- if(!ac){const AC=window.AudioContext||window.webkitAudioContext;ac=new AC();master=ac.createGain();master.connect(ac.destination);
+ if(!ac){const AC=window.AudioContext||window.webkitAudioContext;ac=new AC();master=ac.createGain();const lim=ac.createDynamicsCompressor();lim.threshold.value=-6;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.001;lim.release.value=0.05;master.connect(lim);lim.connect(ac.destination);
   const b=ac.createBuffer(1,1,22050),src=ac.createBufferSource();src.buffer=b;src.connect(ac.destination);src.start(0)}
  if(ac.state!=='running')ac.resume();
- master.gain.value=S.vol}
+ setVolGain()}
+const volGain=v=>2.5*v*v; // 귀로 듣는 크기에 맞춘 곡선, 휴대폰 스피커용으로 최대치를 키우고 리미터로 찢어짐 방지
+function setVolGain(){if(master)master.gain.setTargetAtTime(volGain(S.vol),ac.currentTime,0.01)}
 function click(t,lv){
  const o=ac.createOscillator(),g=ac.createGain();
  o.type=lv===0?'sine':'triangle';o.frequency.value=[1000,1500,2100][lv];
@@ -759,7 +761,13 @@ let taps=[];
 $('tap').onclick=()=>{const t=performance.now();taps=taps.filter(x=>t-x<2500);taps.push(t);
  if(taps.length>1){const iv=(taps[taps.length-1]-taps[0])/(taps.length-1);setBpm(60000/iv)}if(taps.length>6)taps.shift()};
 [['run1',1],['run2',2]].forEach(([id,k])=>$(id).onclick=()=>{const L=runLen();if(!L)return;S.rampEvery=clamp((L-1)*k+1,1,400); /* 반복할 땐 끝음 마디를 한 번만 */sinceRamp=0;saveLocal();renderTop()});
-$('vol').oninput=e=>{S.vol=+e.target.value;if(master)master.gain.value=S.vol;saveLocal()};
+// iOS Safari는 슬라이더 막대를 눌러도 값이 안 바뀌고 손잡이를 끌어야만 움직여요: 누르거나 끈 위치로 바로 옮김
+for(const id of ['vol','bpm']){const r=$(id);
+ const put=x=>{const b=r.getBoundingClientRect(),f=clamp((x-b.left)/b.width,0,1),mn=+r.min,mx=+r.max,st=+r.step||1;
+  const v=Math.round((mn+f*(mx-mn))/st)*st;if(+r.value!==v){r.value=v;r.dispatchEvent(new Event('input',{bubbles:true}))}};
+ r.addEventListener('touchstart',e=>{put(e.touches[0].clientX)},{passive:true});
+ r.addEventListener('touchmove',e=>{put(e.touches[0].clientX)},{passive:true})}
+$('vol').oninput=$('vol').onchange=e=>{S.vol=+e.target.value;setVolGain();saveLocal()};
 $('ramp').onchange=e=>{S.ramp=e.target.checked;sinceRamp=0;if(sess&&S.ramp)sess.ramp=true;saveLocal();showRamp()};
 [['rampEvery',1,400],['rampStep',1,20],['rampTarget',30,240]].forEach(([id,a,b])=>$(id).onchange=e=>{S[id]=clamp(Math.round(+e.target.value||DEF[id]),a,b);e.target.value=S[id];saveLocal();showRamp()});
 $('saveClean').onclick=()=>record(true);
