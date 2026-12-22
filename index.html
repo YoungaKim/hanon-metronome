@@ -394,7 +394,7 @@ function piece(n){const id=pid(n);return pieces[id]||{schema:1,kind:'hanon',book
 
 /* ---------- storage: artifact db (shared across devices), local fallback ---------- */
 async function putPiece(p){const id=pid(p.no);pieces[id]=p;saveLocal();if(db){try{await db.doc('pieces/'+id).set(p)}catch(e){setSync('err')}}}
-async function putSession(s){sessions.unshift(s);sessions.sort((a,b)=>b.at-a.at);saveLocal();if(db){try{await db.doc('sessions/'+s.id).set(s)}catch(e){setSync('err')}}}
+async function putSession(s){sessions=sessions.filter(x=>x.id!==s.id);sessions.unshift(s);sessions.sort((a,b)=>b.at-a.at);saveLocal();if(db){try{await db.doc('sessions/'+s.id).set(s)}catch(e){setSync('err')}}}
 async function dropSession(id){sessions=sessions.filter(s=>s.id!==id);saveLocal();if(db){try{await db.doc('sessions/'+id).delete()}catch(e){}}}
 function setSync(st){const el=$('sync');
  if(st==='live')el.textContent='기록은 이 페이지에 저장되어 Mac과 휴대폰에서 같이 보여요.';
@@ -474,11 +474,11 @@ function frame(){
  if(seqOn||sess?.seq){const L=runLen();$('barNo').textContent=S.sel+'번 · '+(L?Math.min(L,Math.floor(seqBeat/S.meter)+1)+'/'+L:Math.floor(seqBeat/S.meter)+1)}else{const L=runLen();$('barNo').textContent=L?((bars%L)+1)+'/'+L+(bars>=L?' · '+(Math.floor(bars/L)+1)+'번째':''):bars+1}
  if(sess){$('elapsed').textContent=mmss((Date.now()-sess.start)/1000);$('peak').textContent=sess.max}
  requestAnimationFrame(frame)}
-async function start(){
+async function start(){if(free)saveFree(true);
  ensureAudio();running=true;tick=0;bars=0;sinceRamp=0;visQ=[];lastLit=-1;nextT=ac.currentTime+0.08;
  clearTimeout(stopAt);seqOn=S.seq;seqBeat=0;seqDone=[];
  if(seqOn){if(S.sel<S.seqFrom||S.sel>S.seqTo)S.sel=S.seqFrom;S.meter=defMeter(S.sel);renderTop();renderLower()}
- sess={start:Date.now(),startBpm:S.bpm,max:S.bpm,ramp:S.ramp,seq:seqOn,from:S.sel};
+ sess={id:newId(),start:Date.now(),startBpm:S.bpm,max:S.bpm,ramp:S.ramp,seq:seqOn,from:S.sel};
  $('save').classList.remove('show');
  grid=[];barStats=[];lastBar=-1;sinceAuto=0;
  timer=setInterval(sched,25);sched();requestAnimationFrame(frame);
@@ -498,6 +498,17 @@ function stop(){
   {const sc=pending.scores?.length?Math.round(mean(pending.scores)):null;record(sc!=null&&sc>=S.strict)}}
  sess=null;seqOn=false;clearTimeout(stopAt)}
 let pending=null;
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+// 정지를 누르지 않고 페이지를 닫거나 휴대폰이 화면을 내려도 기록이 남게: 연습 중에 같은 id로 중간 저장
+function checkpoint(){
+ if(running&&sess&&!sess.seq){const secs=Math.round((Date.now()-sess.start)/1000);if(secs<10)return;
+  const s={schema:1,id:sess.id,kind:'hanon',piece:pid(S.sel),no:S.sel,at:sess.start,startBpm:sess.startBpm,endBpm:S.bpm,secs,clean:false,ramp:sess.ramp,meter:S.meter,sub:S.sub,partial:true};
+  if(sess.scores?.length){s.score=Math.round(mean(sess.scores));s.source='mic'}
+  putSession(s)}
+ if(free&&free.last-free.start>=20)saveFree(false)}
+setInterval(checkpoint,30000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()});
+addEventListener('pagehide',checkpoint);
 function toggle(){running?stop():start()}
 
 /* ---------- UI ---------- */
@@ -580,7 +591,7 @@ async function record(clean){
  if(pending.seq)return recordSeq(clean,bpm);
  const prev=piece(S.sel),p={...prev};
  p.count=(p.count||0)+1;p.last=bpm;p.lastAt=Date.now();p.secs=(p.secs||0)+pending.secs;if(clean&&bpm>(p.best||0))p.best=bpm;
- const s={schema:1,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),kind:'hanon',piece:pid(S.sel),no:S.sel,at:pending.start,startBpm:pending.startBpm,endBpm:bpm,secs:pending.secs,clean,ramp:pending.ramp,meter:S.meter,sub:S.sub};
+ const s={schema:1,id:pending.id||newId(),kind:'hanon',piece:pid(S.sel),no:S.sel,at:pending.start,startBpm:pending.startBpm,endBpm:bpm,secs:pending.secs,clean,ramp:pending.ramp,meter:S.meter,sub:S.sub};
  if(pending.scores?.length){s.score=Math.round(mean(pending.scores));s.source='mic'}
  undoData={prevs:[[S.sel,pieces[pid(S.sel)]?prev:null]],sid:s.id};
  pending=null;$('save').classList.remove('show');
@@ -663,7 +674,7 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  if(r.drift!=null&&Math.abs(r.drift)>=3)v.append(r.drift>0?'뒤로 갈수록 빨라져요(서두름). ':'뒤로 갈수록 느려져요. ');
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
-let pcHold=0,ring=null,ringPos=0,ringT=0,pendOn=[],pcs=[],pcNew=0,lastGuess=0,freeApplied=true,mic=null,proc=null,msrc=null,mute=null,onsetsL=[],grid=[],barStats=[],evalT=null,lastBar=-1,sinceAuto=0;
+let free=null,pcHold=0,ring=null,ringPos=0,ringT=0,pendOn=[],pcs=[],pcNew=0,lastGuess=0,freeApplied=true,mic=null,proc=null,msrc=null,mute=null,onsetsL=[],grid=[],barStats=[],evalT=null,lastBar=-1,sinceAuto=0;
 async function micToggle(){
  if(mic){micStop();return}
  ensureAudio();
@@ -678,7 +689,7 @@ async function micToggle(){
  evalT=setInterval(evalLive,300);
  $('micBtn').textContent='듣기 멈추기';$('micBtn').classList.add('on');
  $('lmsg').textContent='듣는 중이에요. 메트로놈을 켜고 치면 박에 맞는지까지 재요. 이어폰을 써 주세요.'}
-function micStop(){clearInterval(evalT);if(lres&&lres.src==='mic'&&!running&&(lres.secs||0)>=20)saveAnalysis();try{proc.disconnect();msrc.disconnect();mic.getTracks().forEach(t=>t.stop())}catch(e){}
+function micStop(){clearInterval(evalT);if(free)saveFree(true);try{proc.disconnect();msrc.disconnect();mic.getTracks().forEach(t=>t.stop())}catch(e){}
  mic=null;S.autoT=false;$('autoT').checked=false;$('micBtn').textContent='마이크로 듣기';$('micBtn').classList.remove('on');$('lmsg').textContent='듣기를 멈췄어요.'}
 function readPitches(){ // pitch of each new note, then guess the exercise
  const sr=ac.sampleRate,end=ringT; // ringT = time just after the newest sample
@@ -694,7 +705,9 @@ function evalLive(){
  const now=ac.currentTime;try{readPitches()}catch(e){}
  if(!running){ // free play: steadiness of the last 12 seconds; when playing pauses, set the recommended tempo
   const last=onsetsL[onsetsL.length-1]||0;
-  if(now-last<1.5){const r=freeStats(onsetsL.filter(t=>t>now-12));if(r){showRes(r,'mic');freeApplied=false}}
+  if(now-last<1.5){const r=freeStats(onsetsL.filter(t=>t>now-12));if(r){showRes(r,'mic');freeApplied=false;
+    if(!free||now-free.last>20){if(free)saveFree(true);free={id:newId(),at:Date.now()-r.secs*1000,start:now-r.secs,last:now,scores:[],bpms:[],no:S.sel}}
+    free.last=now;free.no=S.sel;free.scores.push(r.score);free.bpms.push(r.bpm)}}
   else if(lres&&lres.src==='mic'&&!freeApplied&&(lres.secs||0)>=6&&lres.next!==S.bpm){freeApplied=true;setBpm(lres.next);toast('추천 템포 '+lres.next+' BPM으로 맞췄어요',false)}
   return}
  const per16=60/S.bpm/4; // 하농 음표는 16분음표
@@ -730,6 +743,17 @@ async function analyzeFile(f){
   $('lmsg').textContent='「'+f.name+'」 · 음 '+on.length+'개 감지 · '+mmss(r.secs)+(r.cover<0.4?' · 끊긴 곳이 많아 정확도가 떨어질 수 있어요':'')}
  catch(e){$('lmsg').textContent='이 파일은 열 수 없었어요. m4a, mp3, wav 녹음 파일을 올려 주세요.';showRes(null)}
  $('file').value=''}
+// 메트로놈 없이 마이크로만 친 연습: 쉬는 틈 없이 이어진 구간을 한 기록으로 저장
+async function saveFree(final){
+ const f=free;if(!f)return;if(final)free=null;
+ const secs=Math.round(f.last-f.start);if(secs<20)return;
+ const sc=Math.round(mean(f.scores.slice(-40))),bpm=Math.round(med(f.bpms.slice(-10))),clean=sc>=S.strict;
+ const s={schema:1,id:f.id,kind:'hanon',piece:pid(f.no),no:f.no,at:f.at,startBpm:Math.round(med(f.bpms.slice(0,10))),endBpm:bpm,secs,clean,ramp:false,meter:S.meter,sub:S.sub,source:'mic',score:sc};
+ if(!final){s.partial=true;return putSession(s)}
+ const prev=piece(f.no),p={...prev};p.count=(p.count||0)+1;p.last=bpm;p.lastAt=Date.now();p.lastScore=sc;p.secs=(p.secs||0)+secs;if(clean&&bpm>(p.best||0))p.best=bpm;
+ undoData={prevs:[[f.no,pieces[pid(f.no)]?prev:null]],sid:s.id};
+ await putSession(s);await putPiece(p);renderLower();
+ toast('연습일지에 저장: 하농 '+f.no+'번 · 마이크로 들은 연주 · 약 '+bpm+' BPM · '+mmss(secs)+' · '+sc+'점',true)}
 async function saveAnalysis(){
  if(!lres)return;const r=lres,prev=piece(S.sel),p={...prev},clean=r.score>=S.strict;
  p.count=(p.count||0)+1;p.last=r.bpm;p.lastAt=Date.now();p.lastScore=r.score;p.secs=(p.secs||0)+Math.round(r.secs||0);if(clean&&r.bpm>(p.best||0))p.best=r.bpm;
