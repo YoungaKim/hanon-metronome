@@ -392,10 +392,10 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
    <div id="sbBox" hidden style="margin:10px 0 6px">
     <div id="sbOff"><div class="line"><button class="btn p" id="sbNew">처음 맞추기 시작</button></div><p class="hint" style="color:var(--mute);margin:6px 0 0">다른 기기가 이미 연결돼 있으면 이걸 누르지 말고, 그 기기에서 「다른 기기 연결 링크 복사」로 받은 링크를 여세요.</p>
      <div class="line" style="margin-top:8px"><input id="sbIn" placeholder="다른 기기에서 받은 연결 링크 붙여 넣기" style="flex:1;min-width:0;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px"><button class="btn" id="sbJoin">연결</button></div></div>
-    <div id="sbOnBox" hidden class="line"><button class="btn" id="sbCopyBtn">다른 기기 연결 링크 복사</button><button class="btn" id="sbStop">이 기기 맞추기 끄기</button></div>
+    <div id="sbOnBox" hidden class="line"><button class="btn" id="sbCopyBtn" style="height:36px;font-size:14px;padding:0 12px">다른 기기 연결 링크 복사</button><button class="btn" id="sbStop" hidden>이 기기 맞추기 끄기</button></div>
     <p id="sbMsg" class="hint" style="color:var(--mute)"></p>
    </div>
-   <details id="move"><summary>기록 옮기기</summary>
+   <details id="move" hidden><summary>기록 옮기기</summary>
     <p class="hint" style="color:var(--mute)">다른 기기나 다른 주소의 메트로놈으로 기록을 옮길 때 써요. 내보내기를 누르면 기록이 복사되고, 옮길 곳에서 아래 칸에 붙여 넣고 가져오기를 누르세요.</p>
     <div class="line"><button class="btn" id="exp">기록 내보내기(복사)</button><button class="btn p" id="imp">가져오기</button></div>
     <textarea id="moveTxt" rows="4" style="width:100%;margin-top:8px;font:14px/1.4 ui-monospace,monospace;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px" placeholder="여기에 붙여 넣기"></textarea>
@@ -864,7 +864,7 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
 // 새 버전이 올라오면, 치고 있지 않을 때 저절로 새로고침(예전 버전이 남아 기록을 어지럽히지 않게)
-const APPV='2026-12-22-17h30';
+const APPV='2026-12-22-17h35';
 async function checkVersion(){if(window.claude||location.protocol!=='https:')return;
  try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(!m||m[1]===APPV)return;
