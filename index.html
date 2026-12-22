@@ -108,7 +108,7 @@ h2.sec{font:800 clamp(24px,3vw,32px)/1.1 Archivo,"Noto Sans KR",sans-serif;margi
 .stat span{font-size:14px;color:var(--mute)}
 .part h3{font:700 16px/1.3 "Noto Sans KR",sans-serif;margin:18px 0 8px;color:var(--mute)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
-.cell{position:relative;height:64px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:6px 4px 10px;text-align:center;overflow:hidden;display:flex;flex-direction:column;justify-content:center;line-height:1.1}
+.cell{position:relative;height:48px;justify-content:center;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:4px;text-align:center;overflow:hidden;display:flex;flex-direction:column;justify-content:center;line-height:1.1}
 .cell .n{font:800 20px Archivo,sans-serif}
 .cell .b{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;min-height:15px}
 .cell .f{position:absolute;left:0;bottom:0;height:5px;background:var(--felt)}
@@ -335,16 +335,16 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
  <div class="wrap lower">
   <div>
    <h2 class="sec">하농 1~60번</h2>
-   <p class="sub">번호를 눌러 연습할 곡을 고르세요. 아래 색 선은 목표 템포까지 얼마나 왔는지 보여 줘요.</p>
+   <p class="sub">번호를 누르면 아래 악보가 바뀌어요.</p>
    <div class="stats">
     <div class="stat"><b id="stToday" class="num">0분</b><span>오늘 연습</span></div>
     <div class="stat"><b id="stStreak" class="num">0일</b><span>연속 연습</span></div>
-    <div class="stat"><b id="stDone" class="num">0/60</b><span>목표 도달 번호</span></div>
+    <div class="stat" hidden><b id="stDone" class="num">0/60</b><span>목표 도달 번호</span></div>
    </div>
    <div id="parts"></div>
   </div>
   <div>
-   <div class="det">
+   <div class="det" hidden>
     <h3 id="dTitle">하농 1번</h3>
     <div class="d2">
      <div><b id="dBest" class="num">-</b>최고 템포</div>
@@ -359,7 +359,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
     </div>
     <div class="line"><button class="btn" id="dSave">수정 저장</button><button class="btn p" id="dUse" hidden>목표 템포로 증속 설정</button></div>
    </div>
-   <h2 class="sec" style="margin-top:26px;font-size:24px">최근 연습</h2>
+   <h2 class="sec" style="font-size:24px">최근 연습</h2>
    <ul class="log" id="log"></ul>
    <p id="sync">기록을 불러오는 중…</p>
    <div id="sbBox" hidden style="margin:10px 0 6px">
@@ -546,7 +546,8 @@ function beatDone(){seqBeat++;const L=runBeats();
  setTimeout(()=>{if(running){renderTop();renderLower()}},Math.max(0,(nextT-ac.currentTime)*1000))}
 // 예비 박 동안 들린 음: 한 박 안에 음이 3개 이상 몰리면(16분음표) 연주 시작으로 봄. 클릭 소리는 박마다 하나라 걸러져요
 function heardWhileWaiting(t){
- if(!waitPlay||!running)return;const beat=60/S.bpm;waitOn.push(t);waitOn=waitOn.filter(x=>x>t-beat*1.2);
+ if(!waitPlay||!running)return;const beat=60/S.bpm;if(waitBeats.some(bt=>t>bt-0.02&&t<bt+0.08))return; // 메트로놈 클릭 소리가 마이크에 들어온 것
+ waitOn.push(t);waitOn=waitOn.filter(x=>x>t-beat*1.2);
  if(waitOn.length<3)return;const first=waitOn[0];
  let bi=-1,bd=1e9;waitBeats.forEach((bt,k)=>{const d=Math.abs(bt-first);if(d<bd){bd=d;bi=k}});
  if(bi<0||bd>beat*0.5)return;
@@ -566,12 +567,15 @@ function frame(){
  $('keys').classList.toggle('pre',bars<0);if(bars<0)$('barNo').textContent='예비 박';else if(seqOn||sess?.seq){const L=runLen();$('barNo').textContent=S.sel+'번 · '+(L?Math.min(L,Math.floor(seqBeat/S.meter)+1)+'/'+L:Math.floor(seqBeat/S.meter)+1)}else{const L=runLen();$('barNo').textContent=L?((bars%L)+1)+'/'+L+(bars>=L?' · '+(Math.floor(bars/L)+1)+'번째':''):bars+1}
  if(sess){$('elapsed').textContent=mmss((Date.now()-sess.start)/1000);$('peak').textContent=sess.max}
  requestAnimationFrame(frame)}
-async function start(){endFree();
+async function start(o){endFree();
  ensureAudio();running=true;tick=0;bars=-1; /* 첫 마디는 예비 박: 마디 수·기록·평가에서 뺌 */
- waitPlay=!!mic;waitBeats=[];waitOn=[]; // 듣는 중이면 실제로 치기 시작한 박부터 1마디로 셈sinceRamp=0;visQ=[];lastLit=-1;nextT=ac.currentTime+0.08;
+ waitPlay=!!mic&&!o;waitBeats=[];waitOn=[]; /* 듣는 중이면 실제로 치기 시작한 박부터 1마디로 셈 */
+ sinceRamp=0;visQ=[];lastLit=-1;nextT=ac.currentTime+0.08;
+ if(o){tick=o.beat;bars=Math.floor(o.beat/per());nextT=Math.max(o.at,ac.currentTime+0.03)}
  clearTimeout(stopAt);seqOn=S.seq;seqBeat=0;seqDone=[];repPass=0;if(S.rep){S.bpm=S.repStart;showBpm()}
  if(seqOn){if(S.sel<S.seqFrom||S.sel>S.seqTo)S.sel=S.seqFrom;S.meter=defMeter(S.sel);renderTop();renderLower()}
- sess={id:newId(),start:Date.now(),startBpm:S.bpm,max:S.bpm,ramp:S.ramp,seq:seqOn,from:S.sel};metroTake=newMetroTake();takeSave(metroTake);
+ if(o)seqBeat=o.beat;
+ sess={id:newId(),start:o?o.t0:Date.now(),startBpm:S.bpm,max:S.bpm,ramp:S.ramp,seq:seqOn,from:S.sel};metroTake=newMetroTake();if(o){metroTake.b0=0;metroTake.t0=metroTake.at=o.t0}takeSave(metroTake);
  $('save').classList.remove('show');
  grid=[];barStats=[];lastBar=-1;sinceAuto=0;
  timer=setInterval(sched,25);sched();requestAnimationFrame(frame);
@@ -622,7 +626,26 @@ function checkpoint(){
 setInterval(checkpoint,30000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()});
 addEventListener('pagehide',checkpoint);
-function toggle(){running?stop():start()}
+function toggle(){if(armed)return disarm();running?stop():S.autoT&&mic&&!S.rep?arm():start()}
+// 자동 템포: 클릭 없이 먼저 듣고, 4마디쯤 치면 그 속도와 박에 맞춰 메트로놈을 켬
+let armed=false,armT=0;
+function arm(){endFree();ensureAudio();armed=true;armT=ac.currentTime;$('barNo').textContent='치기 시작하세요';
+ $('play').textContent='정지';$('play').classList.add('on');$('lmsg').textContent='듣는 중이에요. 4마디쯤 치면 그 속도로 메트로놈이 들어와요.';miniTxt()}
+function disarm(){armed=false;$('play').textContent='시작';$('play').classList.remove('on');$('barNo').textContent='0';miniTxt()}
+function armCheck(now){
+ const on=onsetsL.filter(t=>t>armT&&t>now-16);if(on.length<10)return;
+ if(now-on[on.length-1]>0.6)return; // 멈춰 있으면 계속 기다림
+ const r=freeStats(on);if(!r||r.fit<0.45||r.score<35)return;
+ const p=15/r.bpm;let k=0;const pts=[[0,on[0]]];
+ for(let i=1;i<on.length;i++){k+=Math.max(1,Math.round((on[i]-on[i-1])/p));pts.push([k,on[i]])}
+ if(k<S.meter*16-2)return; // 4마디(16분음표 meter×16개)는 들어야 함
+ const L=pts.slice(-24),mk=mean(L.map(x=>x[0])),mt=mean(L.map(x=>x[1]));
+ let num=0,den=0;L.forEach(([a,b])=>{num+=(a-mk)*(b-mt);den+=(a-mk)**2});const b=num/den,a=mt-b*mk;
+ let kb=Math.ceil(((now+0.15-a)/b)/4)*4;const bpm=clamp(Math.round(15/b),30,240);
+ armed=false;$('play').classList.remove('on');S.bpm=bpm;showBpm();saveLocal();
+ if(free){const f=free;free=null;f.done=true;dropSession(f.id)}
+ start({beat:kb/4,at:a+b*kb,t0:Date.now()-(now-on[0])*1000});
+ toast('지금 치는 속도 '+bpm+' BPM으로 메트로놈을 맞췄어요',false)}
 
 /* ---------- UI ---------- */
 function seg(id,opts,key){
@@ -683,7 +706,7 @@ function renderLower(){
  $('curNo').textContent=S.sel;$('curBest').textContent=p.best||'-';$('curGoal').textContent=p.goal;
  $('parts').innerHTML=PARTS.map(pt=>`<div class="part"><h3>${pt.name}</h3><div class="grid">${
   Array.from({length:pt.b-pt.a+1},(_,j)=>{const n=pt.a+j,q=piece(n),w=q.best?clamp(q.best/q.goal*100,4,100):0;
-   return `<button class="cell${q.best?'':' empty'}${q.best>=q.goal?' done':''}" data-n="${n}" aria-pressed="${n===S.sel}" aria-label="하농 ${n}번${q.best?' 최고 '+q.best:''}"><span class="n">${n}</span><span class="b">${q.best||''}</span><span class="f" style="width:${w}%"></span></button>`}).join('')}</div></div>`).join('');
+   return `<button class="cell" data-n="${n}" aria-pressed="${n===S.sel}" aria-label="하농 ${n}번 악보"><span class="n">${n}</span></button>`}).join('')}</div></div>`).join('');
  $('dTitle').textContent='하농 '+S.sel+'번'+(TITLES[S.sel]?' · '+TITLES[S.sel]:'');$('dBarsIn').value=runBeats()||'';
  $('dBest').textContent=p.best||'-';$('dLast').textContent=p.last||'-';$('dCount').textContent=p.count||0;
  $('dBestIn').value=p.best||'';$('dGoalIn').value=p.goal;
@@ -764,19 +787,33 @@ function semiDist(q,t){let prev=new Int16Array(t.length+1),cur=new Int16Array(t.
 function guessNo(pcs){const q=pcs.map(p=>'0123456789ab'.charCodeAt(p));const r=[];
  for(const k in HPC)r.push([semiDist(q,HPC[k]),+k]);r.sort((x,y)=>x[0]-y[0]);
  return r[0][0]<=q.length*0.3&&r[1][0]-r[0][0]>=2?r[0][1]:0}
-function freeStats(on){ // no metronome: steadiness from note-to-note intervals
- if(on.length<12)return null;
+// 자유 연주 속도: 놓친 음이 있어도 16분음표 간격(p)을 찾음. 음 사이 간격이 p의 정수배라고 보고 가장 잘 맞는 p를 고름
+function freeStats(on){
+ if(on.length<10)return null;
+ const pairs=[];for(let i=0;i<on.length;i++)for(let j=i+1;j<Math.min(on.length,i+5);j++){const d=on[j]-on[i];if(d>0.06&&d<1.2)pairs.push(d)}
+ if(pairs.length<12)return null;
+ const all=[];for(let B=40;B<=240;B+=0.5){const p=15/B;let f=0;for(const d of pairs)f+=Math.cos(2*Math.PI*d/p);all.push({B,p,f:f/pairs.length})}
+ const fmax=Math.max(...all.map(a=>a.f));if(fmax<0.3)return null;
+ // 같은 음들에 두 배 빠른 간격도 잘 맞으니, 충분히 맞는 것 중 가장 느린(가장 큰 p) 것
+ let c=all.filter(a=>a.f>=fmax*0.85).sort((a,b)=>a.B-b.B)[0];
+ // 그 주변 봉우리
+ c=all.filter(a=>Math.abs(a.B-c.B)<c.B*0.04).sort((a,b)=>b.f-a.f)[0];
+ let p=c.p;
  const io=[];for(let i=1;i<on.length;i++)io.push(on[i]-on[i-1]);
- const m0=med(io),reg=io.filter(v=>v>m0*0.7&&v<m0*1.35);if(reg.length<8)return null;
- const m=mean(reg),pct=sdev(reg)/m*100/Math.SQRT2;
- const segs=[],k=Math.max(4,Math.floor(reg.length/16));
- for(let i=0;i+k<=reg.length;i+=k){const c=reg.slice(i,i+k);segs.push(scoreOf(sdev(c)/mean(c)*100/Math.SQRT2))}
- const third=Math.floor(reg.length/3),a=mean(reg.slice(0,third)),b=mean(reg.slice(-third));
- return {bpm:Math.round(60/(m*4)),jit:Math.round(sdev(reg)/Math.SQRT2*1000),score:scoreOf(pct),segs,drift:(a-b)/a*100,cover:reg.length/io.length,secs:on[on.length-1]-on[0]}}
+ const use=io.map(d=>({d,k:Math.round(d/p)})).filter(x=>x.k>=1&&x.k<=6&&Math.abs(x.d-x.k*p)<p*0.3);
+ if(use.length<8)return null;
+ p=use.reduce((s,x)=>s+x.d,0)/use.reduce((s,x)=>s+x.k,0);
+ const res=use.map(x=>x.d-x.k*p),rs=s=>1.4826*med(s.map(Math.abs));
+ const jit=rs(res)/Math.SQRT2,pct=jit/p*100;
+ const segs=[],k=Math.max(4,Math.floor(res.length/16));
+ for(let i=0;i+k<=res.length;i+=k)segs.push(scoreOf(rs(res.slice(i,i+k))/Math.SQRT2/p*100));
+ const third=Math.max(3,Math.floor(use.length/3)),per=a=>a.reduce((s,x)=>s+x.d,0)/a.reduce((s,x)=>s+x.k,0);
+ const a=per(use.slice(0,third)),b=per(use.slice(-third));
+ return {bpm:Math.round(15/p),jit:Math.round(jit*1000),score:scoreOf(pct),segs,drift:(a-b)/a*100,cover:use.reduce((s,x)=>s+x.k,0)>0?use.length/use.reduce((s,x)=>s+x.k,0):0,secs:on[on.length-1]-on[0],fit:fmax}}
 function nextBpm(bpm,score){const thr=S.strict;
  if(score>=thr)return clamp(bpm>=S.autoTarget?bpm:Math.min(S.autoTarget,bpm+S.autoStep),40,240);
  if(score>=thr-15)return bpm;
- return clamp(bpm-S.autoStep*2,40,240)}
+ return clamp(bpm-S.autoStep,40,240)}
 let lres=null;
 function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:null;
  $('lApply').disabled=$('lSave').disabled=!r;
@@ -828,6 +865,7 @@ function readPitches(){ // pitch of each new note, then guess the exercise
  lastGuess=g}
 function evalLive(){
  const now=ac.currentTime;try{readPitches()}catch(e){}
+ if(armed)armCheck(now);
  if(!running){ // free play: steadiness of the last 12 seconds; when playing pauses, set the recommended tempo
   const last=onsetsL[onsetsL.length-1]||0;
   if(now-last<1.5){const r=freeStats(onsetsL.filter(t=>t>now-12));if(r){showRes(r,'mic');freeApplied=false;
@@ -836,7 +874,7 @@ function evalLive(){
     free.last=now;free.scores.push(r.score);free.bpms.push(r.bpm);
     if(takeStep(free))free=null}}
   else if(free&&now-free.last>20)endFree();
-  else if(S.autoT&&lres&&lres.src==='mic'&&!freeApplied&&(lres.secs||0)>=6&&lres.next!==S.bpm){freeApplied=true;setBpm(lres.next);toast('추천 템포 '+lres.next+' BPM으로 맞췄어요',false)}
+  else if(!armed&&S.autoT&&lres&&lres.src==='mic'&&!freeApplied&&(lres.secs||0)>=6&&lres.next!==S.bpm){freeApplied=true;setBpm(lres.next);toast('추천 템포 '+lres.next+' BPM으로 맞췄어요',false)}
   return}
  const per16=60/S.bpm/4; // 하농 음표는 16분음표
  const done=grid.filter(g=>g.t<now-0.15);const bars=[...new Set(done.map(g=>g.bar))].filter(b=>b>lastBar);
@@ -848,7 +886,7 @@ function evalLive(){
  grid=grid.filter(g=>g.t>now-4);
  if(!bars.length)return;
  const recent=barStats.slice(-16),off=med(recent.flatMap(s=>s.devs));
- const scoreBar=s=>s.hit<0.12?-1:s.hit<0.3?Math.min(30,scoreOf(99)):scoreOf(sdev(s.devs.map(d=>d-off))/s.per*100);
+ const scoreBar=s=>s.hit<0.3?-1:scoreOf(sdev(s.devs.map(d=>d-off))/s.per*100);
  const segs=barStats.map(scoreBar),played=segs.filter(v=>v>=0);
  if(!played.length)return;
  const last8=played.slice(-8),sc=Math.round(mean(last8));
