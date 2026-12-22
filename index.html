@@ -59,6 +59,12 @@ h1{font:800 clamp(26px,4vw,40px)/1.05 Archivo,"Noto Sans KR",sans-serif;margin:0
 .go{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
 #play{flex:1 1 200px;height:60px;border:0;border-radius:14px;background:var(--felt);color:#fff;font:800 20px Archivo,"Noto Sans KR",sans-serif}
 #play.on{background:var(--ivory);color:var(--lac)}
+#live{margin-top:6px;font-size:15px;color:var(--ivmute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#live b{color:var(--ivory);font:700 16px Archivo,sans-serif;font-variant-numeric:tabular-nums}
+#recBtn{display:none;flex:0 0 auto;height:60px;padding:0 14px;border-radius:14px;border:1px solid #3a3a3d;background:var(--lac2);color:var(--ivmute);font-weight:700}
+#recBtn[aria-pressed=true]{color:#ffb4a8;border-color:#ffb4a8}
+ul.log .rc{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+ul.log .rc button,#recList button{height:34px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px}
+#recBox{margin:14px 0 4px}#recBox[hidden]{display:none}
 #listenBtn{flex:0 0 auto;height:60px;padding:0 16px;border-radius:14px;border:1px solid #3a3a3d;background:var(--lac2);color:var(--ivmute);font-weight:700}
 #listenBtn.blocked{color:#ffd27a;border-color:#ffd27a}
 #listenBtn[aria-pressed=true]{color:var(--ivory);border-color:var(--felt2)}
@@ -175,6 +181,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
 #noSel{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:800 18px Archivo,sans-serif;padding:0 6px}
 #score .wrap{padding-top:14px;padding-bottom:14px}
 #sPrev,#sNext{min-width:44px;font-size:22px}
+#sNxTgl[aria-pressed=true]{background:var(--felt);border-color:var(--felt);color:#fff}
 .sh .nav{display:flex;gap:8px}
 .paper{background:#fff;border-radius:12px;padding:clamp(8px,2vw,24px);box-shadow:0 1px 0 var(--line)}
 .paper img{display:block;width:100%;height:auto;max-width:1100px;margin:0 auto}
@@ -191,6 +198,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
 [hidden]{display:none!important}
 /* 휴대폰: BPM·점진 증속·자동 템포가 한 화면에 들어오게 촘촘하게 */
 @media(max-width:600px){
+ #live{font-size:13px;margin-top:4px}#live b{font-size:14px}
  #top.band{padding-top:10px;padding-bottom:12px}
  #top header{display:none}
  .dial{flex-wrap:nowrap;gap:8px}
@@ -202,7 +210,9 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
  .felt{height:5px;margin-top:2px}
  #keys{height:36px;padding:3px;gap:3px}
  .go{margin-top:8px;gap:8px}
- #play,#tap,#listenBtn{height:48px}
+ #play,#tap,#listenBtn,#recBtn{height:48px}
+ #recBtn{display:block;padding:0 10px;font-size:15px}
+ #tap{padding:0 10px}
  .go{flex-wrap:nowrap;margin-top:4px}
  #play{flex:1 1 0;min-width:0}
  #tap,#listenBtn{padding:0 12px;font-size:15px}
@@ -245,6 +255,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
     <input type="range" id="bpm" min="30" max="240" value="90" aria-label="BPM">
     <div class="felt"></div>
     <div id="keys" aria-hidden="true"></div>
+    <div id="live" aria-live="off">연주 <b id="vT">-</b> · 고르기 <b id="vS">-</b> · 흔들림 <b id="vJ">-</b> · 추천 <b id="vN">-</b></div>
     <div class="meta" hidden>
      <span>마디 <b id="barNo" class="num">0</b></span>
      <span>연습 시간 <b id="elapsed" class="num">0:00</b></span>
@@ -266,7 +277,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
    </div>
 
    <div class="panel">
-    <div class="line"><span class="lab">음량</span><input type="range" id="vol" min="0" max="1" step="0.05" aria-label="음량"></div>
+    
     <div class="ramp">
      <h2>반복 연습 <label class="sw" style="font:500 15px 'Noto Sans KR',sans-serif"><input type="checkbox" id="rep"> 켜기</label></h2>
      <div class="row"><span class="lab">묶음</span><div class="seg" id="repSeg"><button type="button" data-g="1" aria-pressed="false">1~20번</button><button type="button" data-g="21" aria-pressed="false">21~31번</button></div></div>
@@ -301,6 +312,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
      <button id="play">시작</button>
      <button id="tap">탭 템포</button>
      <button id="listenBtn" aria-pressed="false">듣기 꺼짐</button>
+     <button id="recBtn" aria-pressed="false" aria-label="녹음">● 녹음</button>
     </div>
     <p class="hint" hidden>스페이스: 시작·정지 · 위·아래 화살표: BPM ±1. 아이폰은 무음 스위치를 끄면 소리가 나요.</p>
    </div>
@@ -339,7 +351,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
 <section id="score" class="band">
  <div class="wrap">
   <div class="sh"><div class="nav"><button class="btn" id="sPrev" aria-label="이전 번호">‹</button><label class="noPick">하농 <select id="noSel" aria-label="하농 번호"></select>번</label><button class="btn" id="sNext" aria-label="다음 번호">›</button></div>
-   <button class="btn" id="sTgl" aria-expanded="false">악보 보기</button></div>
+   <div class="nav"><button class="btn" id="sTgl" aria-expanded="false">악보 보기</button><button class="btn" id="sNxTgl" aria-pressed="false">다음 번호 악보</button></div></div>
   <div id="sBody" hidden><h2 id="sTitle" class="sTitle">하농 1번 악보</h2>
   <div class="paper" id="paper"><picture><source id="sWide" media="(min-width:720px)"><img id="sImg" alt="하농 악보"></picture></div>
   <p id="sCredit"></p></div>
@@ -375,6 +387,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
    </div>
    <h2 class="sec" style="font-size:24px">최근 연습</h2>
    <ul class="log" id="log"></ul>
+   <details id="recBox" hidden><summary>녹음 <span id="recN"></span></summary><p id="recInfo" class="hint" style="color:var(--mute)"></p><ul class="log" id="recList"></ul></details>
    <p id="sync">기록을 불러오는 중…</p>
    <div id="sbBox" hidden style="margin:10px 0 6px">
     <div id="sbOff"><div class="line"><button class="btn p" id="sbNew">처음 맞추기 시작</button></div><p class="hint" style="color:var(--mute);margin:6px 0 0">다른 기기가 이미 연결돼 있으면 이걸 누르지 말고, 그 기기에서 「다른 기기 연결 링크 복사」로 받은 링크를 여세요.</p>
@@ -609,14 +622,15 @@ const BAR_EVAL=16;let metroTake=null,noteN=0,lastFinalT=-99;
 function takeDoc(t){const secs=Math.round(t.secs()),sc=t.scores.length?Math.round(mean(t.scores.slice(-64))):null;
  const end=t.mode==='metro'?(t.max||S.bpm):(t.bpms.length?Math.round(med(t.bpms.slice(-10))):t.startBpm);
  const d={schema:1,id:t.id,kind:'hanon',piece:pid(t.no),no:t.no,at:t.at,startBpm:t.startBpm,endBpm:end,secs,clean:t.stage!=='start'&&sc!=null&&sc>=S.strict,ramp:!!t.ramp,meter:defMeter(t.no),sub:1,stage:t.stage,bars:Math.max(0,Math.floor(t.bars()))};
- if(sc!=null&&t.stage!=='start'){d.score=sc;d.source='mic'}if(t.mode==='free')d.free=true;if(t.live)d.partial=true;return d}
-let logT=null;const takeSave=t=>{const r=putSession(takeDoc(t));clearTimeout(logT);logT=setTimeout(renderLower,200);return r};
+ if(sc!=null&&t.stage!=='start'){d.score=sc;d.source='mic';if(t.jits&&t.jits.length)d.jitterMs=Math.round(med(t.jits));d.next=nextBpm(end,sc)}if(t.mode==='free')d.free=true;if(t.live)d.partial=true;return d}
+let logT=null;const takeSave=t=>{if(t.mode==='free'&&!t.confirmed)return;const r=putSession(takeDoc(t));clearTimeout(logT);logT=setTimeout(renderLower,200);return r};
 function takeStep(t){const b=t.bars(),L=(t.mode==='metro'&&seqOn)?null:runLen();t.no=S.sel;
  if(t.stage==='start'&&b>=BAR_EVAL){t.stage='mid';takeSave(t)}
  if(L&&b>=L){t.stage='final';takeFinish(t);return true}
  return false}
 async function takeFinish(t){
  if(t.done)return;t.done=true;t.live=false;
+ if(t.mode==='free'&&!t.confirmed)return;
  if(t.stage==='start'&&t.bars()<4)return dropSession(t.id);
  const d=takeDoc(t),prev=piece(t.no),p={...prev};
  p.count=(p.count||0)+1;p.last=d.endBpm;p.lastAt=Date.now();p.secs=(p.secs||0)+d.secs;if(d.score!=null)p.lastScore=d.score;
@@ -681,7 +695,7 @@ function showRamp(){
 function renderKeys(){const n=per();const k=$('keys');k.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;
  k.innerHTML=Array.from({length:n},(_,i)=>`<div class="k${i%S.sub===0?' beat':''}${i===0?' bar':''}"></div>`).join('');lastLit=-1}
 function renderTop(){
- $('vol').value=S.vol;$('ramp').checked=S.ramp;
+ $('ramp').checked=S.ramp;
  $('rampEvery').value=S.rampEvery;$('rampEvery').disabled=false;$('runInfo').textContent=runLen()?'하농 '+S.sel+'번 한 번 = '+runLen()+'마디':'이 번호는 길이를 입력해 주세요';$('rampStep').value=S.rampStep;$('rampTarget').value=S.rampTarget;
  $('autoT').checked=S.autoT;$('autoEvery').value=S.autoEvery;$('autoStep').value=S.autoStep;$('autoTarget').value=S.autoTarget;
  seg('strictSeg',[[65,'느슨하게'],[75,'보통'],[85,'엄격하게']],'strict');
@@ -696,11 +710,17 @@ function seqInfo(){if(!$('seqTxt'))return;
   S.bpm+' BPM으로 약 '+Math.round(beats*60/S.bpm/60)+'분'+(lastMiss?' + '+S.seqTo+'번':'')+(S.ramp?' · '+S.rampEvery+'마디마다 +'+S.rampStep:' · 템포는 끝까지 그대로예요')}
 const SCN={21:2,22:2,23:2,24:2,25:2,26:2,27:2,28:2,29:2,30:2,31:2,32:1,33:1,34:1,35:1,36:1,37:1,38:2,39:12,40:3,41:4,42:2,43:2,44:2,45:2,46:2,47:1,48:2,49:1,50:2,51:3,52:5,53:4,54:2,55:3,56:6,57:3,58:2,59:2,60:6}; // 21~60번 악보 이미지 장수 (Schirmer 1900년판 스캔)
 let shownScore=0;
+// 악보에 보여 줄 번호: 「다음 번호 악보」를 켜면 지금 연습하는 번호 + 1(연습 번호는 그대로)
+function scoreNo(){return S.scoreNext?Math.min(60,S.sel+1):S.sel}
+const preloaded=new Set();
+function preloadScore(n){if(n<1||n>60||preloaded.has(n))return;preloaded.add(n);const nn=String(n).padStart(2,'0');
+ (n<=20?['scores/h'+nn+'-'+(matchMedia('(min-width:720px)').matches?'wide':'phone')+'.svg']:Array.from({length:SCN[n]||0},(_,i)=>'scores/h'+n+'-'+(i+1)+'.png')).forEach(u=>{const i=new Image();i.src=u})}
 function renderScore(){
- const n=S.sel,ns=$('noSel');if(!ns.options.length)ns.innerHTML=Array.from({length:60},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');ns.value=n;
+ const ns=$('noSel');if(!ns.options.length)ns.innerHTML=Array.from({length:60},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');ns.value=S.sel;
+ const nx=!!S.scoreNext&&S.sel<60,n=scoreNo();$('sNxTgl').setAttribute('aria-pressed',String(nx));$('sNxTgl').disabled=S.sel>=60;
  const open=!!S.scoreOpen;$('sBody').hidden=!open;$('sTgl').textContent=open?'악보 접기':'악보 보기';$('sTgl').setAttribute('aria-expanded',String(open));
- if(!open)return;$('sTitle').textContent='하농 '+n+'번 악보'+(TITLES[n]?' · '+TITLES[n]:'');
- $('sPrev').disabled=n<=1;$('sNext').disabled=n>=60;
+ if(!open)return;$('sTitle').textContent=(nx?'다음 번호 · ':'')+'하농 '+n+'번 악보'+(TITLES[n]?' · '+TITLES[n]:'');
+ $('sPrev').disabled=S.sel<=1;$('sNext').disabled=S.sel>=60;preloadScore(n+1);
  if(shownScore===n)return;shownScore=n;
  const pp=$('paper'),nn=String(n).padStart(2,'0');
  if(n<=20){
@@ -712,7 +732,7 @@ function renderScore(){
    $('sCredit').textContent='악보: G. Schirmer 1900년판 스캔(퍼블릭 도메인).';return}
   pp.innerHTML='<div class="none">하농 '+n+'번 악보는 아직 준비 중이에요.<br><a href="https://imslp.org/wiki/The_Virtuoso_Pianist_(Hanon,_Charles-Louis)">IMSLP에서 보기</a> (퍼블릭 도메인 판본)</div>';
   $('sCredit').textContent=''}}
-function miniTxt(){$('mBpm').textContent=S.bpm;$('mTxt').textContent='BPM · 하농 '+S.sel+'번'+(running?' · '+$('barNo').textContent:'');$('mPlay').textContent=running?'정지':'시작';$('mPlay').classList.toggle('on',running)}
+function miniTxt(){$('mBpm').textContent=S.bpm;$('mTxt').textContent='BPM · 하농 '+S.sel+'번'+(running?' · '+$('barNo').textContent:'')+(lres&&lres.src==='mic'?' · 연주 '+lres.bpm+' · '+lres.score+'점':'');$('mPlay').textContent=running?'정지':'시작';$('mPlay').classList.toggle('on',running)}
 function renderLower(){
  renderScore();miniTxt();
  const p=piece(S.sel);
@@ -726,7 +746,9 @@ function renderLower(){
  const hs=sessions.filter(s=>s.piece===pid(S.sel)).slice(0,24).reverse(),mx=Math.max(p.goal,...hs.map(s=>s.endBpm));
  $('hist').innerHTML=hs.length?hs.map(s=>`<i class="${s.clean?'c':''}" style="height:${clamp(s.endBpm/mx*100,6,100)}%" title="${esc(s.endBpm)}"></i>`).join(''):'<span class="hint" style="color:var(--mute);align-self:center">아직 이 번호의 연습 기록이 없어요.</span>';
  $('log').innerHTML=sessions.slice(0,12).map(s=>{const d=new Date(s.at);
-  return `<li><span class="t">하농 ${esc(s.no)}${s.to&&s.to!==s.no?'~'+esc(s.to):''}번 <span class="${s.clean?'ok':''}" style="font-weight:500;font-size:14px">${s.stage==='final'?(s.clean?'최종 · 깔끔':'최종 평가'):s.stage==='mid'?(s.partial?'16마디 평가 · 치는 중':'16마디 평가'):s.stage==='start'?(s.partial?'치는 중':'짧게 침'):(s.clean?'깔끔':'연습 중')}</span></span><span class="r">${esc(s.startBpm===s.endBpm?s.endBpm:s.startBpm+'→'+s.endBpm)}<small>${mmss(+s.secs||0)}</small></span><span class="s">${d.getMonth()+1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}${s.ramp?' · 점진 증속':''}${s.score!=null?' · 고르기 '+esc(s.score)+'점':''}${s.source==='recording'?' · 녹음 분석':''}</span></li>`}).join('')||'<li><span class="s">치기 시작하면 여기에 기록돼요.</span></li>';
+  const st=s.stage==='final'?'최종':s.stage==='mid'?(s.partial?'치는 중':'16마디'):s.stage==='start'?(s.partial?'치는 중':'짧게 침'):'';
+  const ex=[s.score!=null?'고르기 '+esc(s.score)+'점':'',s.jitterMs!=null?'흔들림 '+esc(s.jitterMs)+'ms':'',s.next!=null?'추천 '+esc(s.next):''].filter(Boolean).join(' · ');
+  return `<li><span class="t">하농 ${esc(s.no)}${s.to&&s.to!==s.no?'~'+esc(s.to):''}번 <span style="font-weight:500;font-size:14px;color:var(--mute)">${st}</span></span><span class="r">${esc(s.startBpm===s.endBpm?s.endBpm:s.startBpm+'→'+s.endBpm)}<small>${mmss(+s.secs||0)}</small></span><span class="s">${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}${ex?' · '+ex:''}</span>${recBtns(s)}</li>`}).join('')||'<li><span class="s">치기 시작하면 여기에 기록돼요.</span></li>';
  const today=dayKey(Date.now());
  $('stToday').textContent=Math.round(sessions.filter(s=>dayKey(s.at)===today).reduce((a,s)=>a+(+s.secs||0),0)/60)+'분';
  const days=new Set(sessions.map(s=>dayKey(s.at)));let st=0,d=new Date();if(!days.has(dayKey(d)))d.setDate(d.getDate()-1);
@@ -831,6 +853,7 @@ let lres=null;
 function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:null;
  $('lApply').disabled=$('lSave').disabled=!r;
  if(!r)return;
+ $('vT').textContent=r.bpm;$('vS').textContent=r.score;$('vJ').textContent=r.jit+'ms';$('vN').textContent=r.next;
  $('lTempo').textContent=r.bpm;$('lScore').textContent=r.score;$('lJit').textContent=r.jit+'ms';
  $('lNext').textContent=r.next;
  $('lbars').innerHTML=r.segs.slice(-28).map(s=>s<0?'<i style="height:6%"></i>':`<i class="${s>=S.strict?'g':s<S.strict-15?'b':''}" style="height:${clamp(s,6,100)}%"></i>`).join('');
@@ -840,6 +863,46 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  if(r.drift!=null&&Math.abs(r.drift)>=3)v.append(r.drift>0?'뒤로 갈수록 빨라져요(서두름). ':'뒤로 갈수록 느려져요. ');
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
+// 새 버전이 올라오면, 치고 있지 않을 때 저절로 새로고침(예전 버전이 남아 기록을 어지럽히지 않게)
+const APPV='2026-12-22-17h30';
+async function checkVersion(){if(window.claude||location.protocol!=='https:')return;
+ try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
+  if(!m||m[1]===APPV)return;
+  const idle=()=>!running&&!armed&&!free&&(!ac||ac.currentTime-(onsetsL[onsetsL.length-1]||-99)>30);
+  if(idle())location.reload();else setTimeout(checkVersion,30000)}catch(e){}}
+setTimeout(checkVersion,5000);setInterval(checkVersion,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
+/* ---------- 녹음(휴대폰 전용): 듣기용 마이크를 같이 써서 이 기기(IndexedDB)에만 저장. 서버에 올리지 않음 ---------- */
+let rec=null,recs=[],playing=null,recDb=null;
+const recIsPhone=()=>matchMedia('(max-width:600px)').matches;
+function recOpen(){return recDb||(recDb=new Promise((ok,no)=>{const r=indexedDB.open('hanon-rec',1);r.onupgradeneeded=()=>r.result.createObjectStore('recs',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))}
+async function recTx(mode,fn){const d=await recOpen();return new Promise((ok,no)=>{const tx=d.transaction('recs',mode),st=tx.objectStore('recs');const q=fn(st);tx.oncomplete=()=>ok(q&&q.result);tx.onerror=()=>no(tx.error)})}
+async function recLoad(){try{const all=await recTx('readonly',st=>st.getAll());recs=(all||[]).map(r=>({id:r.id,at:r.at,dur:r.dur,size:r.blob?.size||0,mime:r.mime})).sort((a,b)=>b.at-a.at)}catch(e){recs=[]}recUI();renderLower()}
+function recInit(){if(window.claude||!window.MediaRecorder)return;$('recBtn').onclick=recToggle;recLoad();
+ $('log').addEventListener('click',recClick);$('recList').addEventListener('click',recClick)}
+async function recToggle(){
+ if(rec){rec.mr.stop();return}
+ if(!mic){listenOff=false;await micToggle()}if(!mic)return;
+ try{navigator.storage?.persist?.()}catch(e){}
+ const mime=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+ const mr=new MediaRecorder(mic,mime?{mimeType:mime}:{}),chunks=[],at=Date.now();
+ mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+ mr.onstop=async()=>{const blob=new Blob(chunks,{type:mr.mimeType||mime||'audio/webm'}),r={id:newId(),at,dur:(Date.now()-at)/1000,mime:blob.type,blob};rec=null;recUI();
+  try{await recTx('readwrite',st=>st.put(r));toast('녹음을 이 기기에 저장했어요 ('+mmss(r.dur)+')',false)}catch(e){toast('녹음을 저장하지 못했어요. 기기 저장 공간을 확인해 주세요',false)}recLoad()};
+ mr.start(1000);rec={mr,at};recUI()}
+function recUI(){const b=$('recBtn');if(!b)return;b.setAttribute('aria-pressed',String(!!rec));b.textContent=rec?'■ 녹음 중':'● 녹음';
+ const box=$('recBox');box.hidden=!recIsPhone()||(!recs.length&&!rec);$('recN').textContent=recs.length?'('+recs.length+'개)':'';
+ $('recList').innerHTML=recs.map(r=>{const d=new Date(r.at);return `<li><span class="t">${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</span><span class="r">${mmss(r.dur)}<small>${(r.size/1048576).toFixed(1)}MB</small></span>${recRow(r)}</li>`}).join('');
+ navigator.storage?.estimate?.().then(e=>navigator.storage.persisted?.().then(p=>{$('recInfo').textContent='녹음은 이 기기에만 있어요(다른 기기·서버로 안 올라가요). 사용 '+(e.usage/1048576).toFixed(0)+'MB / 여유 약 '+((e.quota-e.usage)/1073741824).toFixed(1)+'GB'+(p?'':' · 브라우저가 저장 공간이 부족하면 지울 수 있으니 중요한 건 「저장」으로 파일로 받아 두세요')})).catch(()=>{})}
+const recRow=r=>`<span class="rc"><button data-rp="${r.id}">${playing&&playing.id===r.id?'■ 멈춤':'▶ 듣기'}</button><button data-rs="${r.id}">저장</button><button data-rd="${r.id}">지우기</button></span>`;
+function recBtns(s){if(!recIsPhone())return '';const a=+s.at,b=a+(+s.secs||0)*1000;const m=recs.filter(r=>r.at<b+5000&&r.at+r.dur*1000>a-5000);return m.map(recRow).join('')}
+async function recGet(id){return recTx('readonly',st=>st.get(id))}
+async function recClick(e){const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.rp){const id=t.dataset.rp;if(playing){const same=playing.id===id;playing.a.pause();URL.revokeObjectURL(playing.u);playing=null;onsetsL=[];if(same){recUI();renderLower();return}}
+  const r=await recGet(id);if(!r)return;endFree();const u=URL.createObjectURL(r.blob),a=new Audio(u);playing={id,a,u};a.onended=()=>{URL.revokeObjectURL(u);playing=null;onsetsL=[];recUI();renderLower()};a.play();recUI();renderLower()}
+ else if(t.dataset.rs){const r=await recGet(t.dataset.rs);if(!r)return;const d=new Date(r.at),a=document.createElement('a');a.href=URL.createObjectURL(r.blob);
+  a.download='하농-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+(r.mime.includes('mp4')?'.m4a':'.webm');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+ else if(t.dataset.rd){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='정말 지우기';setTimeout(()=>{t.dataset.sure='';t.textContent='지우기'},4000);return}
+  await recTx('readwrite',st=>st.delete(t.dataset.rd));recLoad()}}
 let pOk=[],freeCand=null,free=null,pcHold=0,ring=null,ringPos=0,ringT=0,pendOn=[],pcs=[],pcNew=0,lastGuess=0,freeApplied=true,mic=null,proc=null,msrc=null,mute=null,onsetsL=[],grid=[],barStats=[],evalT=null,lastBar=-1,sinceAuto=0;
 // 듣기(마이크)는 자동 템포와 따로: 켜 두면 연습이 저절로 연습일지에 남아요. 템포는 자동 템포가 켜져 있을 때만 바꿔요.
 let yielded=false,listenOff=false,micBlocked=false,micRetryT=0;
@@ -858,7 +921,7 @@ async function micStart(){
  catch(e){mic=null;const first=!micBlocked;micBlocked=true;listenUI(first);const wantAuto=S.autoT;S.autoT=false;$('autoT').checked=false;$('amsg').hidden=!wantAuto;$('amsg').textContent='이 화면에서는 브라우저가 마이크 사용을 막고 있어요. https://youngakim.github.io/hanon-metronome/ 에서 열어 주세요.';return}
  micBlocked=false;yielded=false;try{bc&&bc.postMessage(TAB)}catch(e){}mic.getTracks().forEach(t=>t.onended=()=>{if(mic&&!listenOff){micStop(true);micToggle()}});
  msrc=ac.createMediaStreamSource(mic);proc=ac.createScriptProcessor(1024,1,1);mute=ac.createGain();mute.gain.value=0;
- const det=makeDet(t=>{noteN++;heardWhileWaiting(t);onsetsL.push(t);if(onsetsL.length>4000)onsetsL.splice(0,2000);pendOn.push(t)});
+ const det=makeDet(t=>{if(playing)return;noteN++;heardWhileWaiting(t);onsetsL.push(t);if(onsetsL.length>4000)onsetsL.splice(0,2000);pendOn.push(t)});
  ring=new Float32Array(ac.sampleRate*4);ringPos=0;pendOn=[];pcs=[];pcNew=0;lastGuess=0;
  proc.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);for(let i=0;i<x.length;i++){ring[ringPos]=x[i];ringPos=(ringPos+1)%ring.length}ringT=e.playbackTime;det(x,e.playbackTime-1024/ac.sampleRate,ac.sampleRate)};
  msrc.connect(proc);proc.connect(mute);mute.connect(ac.destination);
@@ -883,6 +946,7 @@ function playedStats(now){const r=freeStats(onsetsL.filter(t=>t>now-12));if(!r)r
  const ps=pOk.filter(x=>x.t>now-12),clear=ps.length>=8?ps.filter(x=>x.ok).length/ps.length:0;
  const ok=r.fit>=0.6&&r.score>=40&&r.bpm>=40&&r.bpm<=200&&clear>=0.6;
  if(!ok){freeCand=null;return null}
+ r.strict=r.fit>=0.7&&clear>=0.75&&r.score>=50&&r.bpm>=50&&r.bpm<=180;
  if(free)return r;
  const same=freeCand&&now-freeCand.t<3&&Math.abs(freeCand.bpm-r.bpm)<=r.bpm*0.08;freeCand={t:now,bpm:r.bpm};
  return same?r:null}
@@ -893,10 +957,12 @@ function evalLive(){
   const last=onsetsL[onsetsL.length-1]||0;
   if(now-last<1.5){const r=playedStats(now);if(r){showRes(r,'mic');freeApplied=false;
     if(free&&now-free.last>20)endFree();
-    if(!free){free=newFreeTake(r,now);takeSave(free)}
-    free.last=now;free.scores.push(r.score);free.bpms.push(r.bpm);
-    if(takeStep(free))free=null}}
-  else if(free&&now-free.last>20)endFree();
+    if(!free){free=newFreeTake(r,now);free.ok=0} // 확실해질 때까지는 화면·저장소에 아무 줄도 안 만듦
+    free.last=now;free.scores.push(r.score);free.bpms.push(r.bpm);(free.jits=free.jits||[]).push(r.jit);
+    if(!free.confirmed){if(r.strict)free.ok++;if(free.ok>=3&&free.secs()>=6&&free.bars()>=4){free.confirmed=true;takeSave(free)}}
+    if(free&&free.confirmed&&takeStep(free))free=null}
+   else if(free&&now-free.last>(free.confirmed?8:4))endFree()} // 연주처럼 안 들리면 그 판을 마감(확인 전이면 버림)
+  else if(free&&now-free.last>(free.confirmed?20:4))endFree();
   else if(!armed&&S.autoT&&lres&&lres.src==='mic'&&!freeApplied&&(lres.secs||0)>=6&&lres.next!==S.bpm){freeApplied=true;setBpm(lres.next);toast('추천 템포 '+lres.next+' BPM으로 맞췄어요',false)}
   return}
  const per16=60/S.bpm/4; // 하농 음표는 16분음표
@@ -914,9 +980,10 @@ function evalLive(){
  if(!played.length)return;
  const last8=played.slice(-8),sc=Math.round(mean(last8));
  const jit=Math.round(mean(barStats.slice(-8).filter(s=>s.devs.length>1).map(s=>sdev(s.devs.map(d=>d-off))))*1000);
+ if(metroTake&&jit>0)(metroTake.jits=metroTake.jits||[]).push(jit);
  if(metroTake)metroTake.scores.push(...bars.map(b=>scoreBar(barStats.find(s=>s.bar===b))).filter(v=>v>=0));
  if(sess){sess.scores=(sess.scores||[]);sess.scores.push(...bars.map(b=>scoreBar(barStats.find(s=>s.bar===b))).filter(v=>v>=0))}
- showRes({bpm:S.bpm,score:sc,jit,segs,drift:null},'mic');
+ const fr=freeStats(onsetsL.filter(t=>t>now-12));const okf=fr&&fr.fit>=0.6;showRes({bpm:okf?fr.bpm:S.bpm,score:sc,jit:okf&&!(jit>0)?fr.jit:jit,segs,drift:null},'mic');
  if(S.autoT){sinceAuto+=bars.filter(b=>scoreBar(barStats.find(s=>s.bar===b))>=0).length;
   if(sinceAuto>=S.autoEvery){sinceAuto=0;const avg=Math.round(mean(played.slice(-S.autoEvery)));const nb=nextBpm(S.bpm,avg);
    if(nb!==S.bpm){$('lmsg').textContent=(nb>S.bpm?'안정적이라 ':'흔들려서 ')+S.bpm+' → '+nb+' BPM으로 바꿨어요.';setBpm(nb)}
@@ -964,6 +1031,7 @@ $('mPlay').onclick=toggle;
 function selectNo(n,keep){if(n<1||n>60||n===S.sel)return;S.sel=n;S.meter=defMeter(n);sinceRamp=0;if(running&&!keep){tick=0;bars=0;visQ=[]}saveLocal();renderLower();renderTop()}
 $('noSel').onchange=e=>selectNo(+e.target.value);
 $('sTgl').onclick=()=>{S.scoreOpen=!S.scoreOpen;saveLocal();renderScore()};
+$('sNxTgl').onclick=()=>{S.scoreNext=!S.scoreNext;if(S.scoreNext)S.scoreOpen=true;saveLocal();renderScore()};
 $('sPrev').onclick=()=>selectNo(S.sel-1);
 $('sNext').onclick=()=>selectNo(S.sel+1);
 {const io=new IntersectionObserver(es=>{const vis=es[0].isIntersecting;$('mini').classList.toggle('show',!vis);$('mini').setAttribute('aria-hidden',String(vis))},{threshold:0});io.observe($('bpmBig'))}
@@ -975,12 +1043,12 @@ $('tap').onclick=()=>{const t=performance.now();taps=taps.filter(x=>t-x<2500);ta
  if(taps.length>1){const iv=(taps[taps.length-1]-taps[0])/(taps.length-1);setBpm(60000/iv)}if(taps.length>6)taps.shift()};
 [['run1',1],['run2',2]].forEach(([id,k])=>$(id).onclick=()=>{const L=runLen();if(!L)return;S.rampEvery=clamp((L-1)*k+1,1,400); /* 반복할 땐 끝음 마디를 한 번만 */sinceRamp=0;saveLocal();renderTop()});
 // iOS Safari는 슬라이더 막대를 눌러도 값이 안 바뀌고 손잡이를 끌어야만 움직여요: 누르거나 끈 위치로 바로 옮김
-for(const id of ['vol','bpm']){const r=$(id);
+for(const id of ['bpm']){const r=$(id);
  const put=x=>{const b=r.getBoundingClientRect(),f=clamp((x-b.left)/b.width,0,1),mn=+r.min,mx=+r.max,st=+r.step||1;
   const v=Math.round((mn+f*(mx-mn))/st)*st;if(+r.value!==v){r.value=v;r.dispatchEvent(new Event('input',{bubbles:true}))}};
  r.addEventListener('touchstart',e=>{put(e.touches[0].clientX)},{passive:true});
  r.addEventListener('touchmove',e=>{put(e.touches[0].clientX)},{passive:true})}
-$('vol').oninput=$('vol').onchange=e=>{S.vol=+e.target.value;setVolGain();saveLocal()};
+
 $('ramp').onchange=e=>{S.ramp=e.target.checked;sinceRamp=0;if(sess&&S.ramp)sess.ramp=true;saveLocal();showRamp()};
 [['rampEvery',1,400],['rampStep',1,20],['rampTarget',30,240]].forEach(([id,a,b])=>$(id).onchange=e=>{S[id]=clamp(Math.round(+e.target.value||DEF[id]),a,b);e.target.value=S[id];saveLocal();showRamp()});
 $('saveClean').onclick=()=>record(true);
@@ -1012,8 +1080,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running&&
 addEventListener('claude:export',e=>e.detail.setRows('#log',sessions.map(s=>({'날짜':new Date(s.at).toLocaleString('ko-KR'),'번호':'하농 '+s.no+'번','시작 BPM':String(s.startBpm),'도달 BPM':String(s.endBpm),'시간':mmss(+s.secs||0),'상태':s.clean?'깔끔':'연습 중'}))));
 
 /* ---------- boot ---------- */
-loadLocal();S.accent='bar';S.subSound=true;S.meter=defMeter(S.sel);S.sub=1;if(!S.def90){S.bpm=90;S.def90=true;saveLocal()}if(!S.defVol){S.vol=1;S.defVol=true;saveLocal()}S.perRun=false;S.ramp=false;repApply(); /* 점진 증속은 사용자 요청으로 뺌 */if(window.claude)S.autoT=false;
-const boot=d=>{if(d&&d.S)Object.assign(S,d.S);S.sub=1;S.ramp=false;repApply();if(window.claude)S.autoT=false;renderTop();renderLower();initDb();sbInit();listenUI();
+loadLocal();S.accent='bar';S.subSound=true;S.meter=defMeter(S.sel);S.sub=1;if(!S.def90){S.bpm=90;S.def90=true;saveLocal()}S.vol=1;recInit(); /* 음량은 기기에서 조절: 항상 최대 */S.perRun=false;S.ramp=false;repApply(); /* 점진 증속은 사용자 요청으로 뺌 */if(window.claude)S.autoT=false;
+const boot=d=>{if(d&&d.S)Object.assign(S,d.S);S.vol=1;S.sub=1;S.ramp=false;repApply();if(window.claude)S.autoT=false;renderTop();renderLower();initDb();sbInit();listenUI();
  if(!window.claude)micToggle().then(()=>{if(mic&&S.autoT)$('autoT').checked=true;listenUI()})};
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({S}));
