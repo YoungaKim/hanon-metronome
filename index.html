@@ -280,7 +280,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
     
     <div class="ramp">
      <h2>반복 연습 <label class="sw" style="font:500 15px 'Noto Sans KR',sans-serif"><input type="checkbox" id="rep"> 켜기</label></h2>
-     <div class="row"><span class="lab">묶음</span><div class="seg" id="repSeg"><button type="button" data-g="1" aria-pressed="false">1~20번</button><button type="button" data-g="21" aria-pressed="false">21~31번</button></div></div>
+     <div class="row" hidden><span class="lab">묶음</span><div class="seg" id="repSeg"><button type="button" data-g="1" aria-pressed="false">1~20번</button><button type="button" data-g="21" aria-pressed="false">21~31번</button></div></div>
      <div class="trio">
       <label>시작 BPM<input type="number" id="repStart" min="30" max="240" inputmode="numeric"></label>
       <label>두 번째에 올릴 BPM<input type="number" id="repStep" min="0" max="40" inputmode="numeric"></label>
@@ -680,7 +680,7 @@ function seg(id,opts,key){
   saveLocal();renderTop()}}
 function showBpm(){$('bpmBig').textContent=S.bpm;$('bpm').value=S.bpm;$('mBpm').textContent=S.bpm}
 function setBpm(v){S.bpm=clamp(Math.round(+v||90),30,240);showBpm();if(!running)seqInfo();if(sess)sess.max=Math.max(sess.max,S.bpm);saveLocal();showRamp()}
-function repApply(){S.seq=!!S.rep;S.seqGap=0;if(S.rep){S.seqFrom=S.repGroup===21?21:1;S.seqTo=S.repGroup===21?31:20}}
+function repApply(){S.seq=!!S.rep;S.seqGap=0;if(S.rep){S.seqFrom=1;S.seqTo=31}} // 지금 번호부터 이어서, 길이를 아는 마지막 31번까지
 function repUI(){$('rep').checked=!!S.rep;$('repStep').value=S.repStep;$('repStart').value=S.repStart;
  [...$('repSeg').children].forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.g===S.repGroup)))}
 function showRamp(){
@@ -864,7 +864,7 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
 // 새 버전이 올라오면, 치고 있지 않을 때 저절로 새로고침(예전 버전이 남아 기록을 어지럽히지 않게)
-const APPV='2026-12-22-17h35';
+const APPV='2026-12-22-17h40';
 async function checkVersion(){if(window.claude||location.protocol!=='https:')return;
  try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(!m||m[1]===APPV)return;
