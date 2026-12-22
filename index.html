@@ -344,6 +344,12 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
    <h2 class="sec" style="margin-top:26px;font-size:24px">최근 연습</h2>
    <ul class="log" id="log"></ul>
    <p id="sync">기록을 불러오는 중…</p>
+   <div id="sbBox" hidden style="margin:10px 0 6px">
+    <div id="sbOff"><div class="line"><button class="btn p" id="sbNew">이 기기 기록으로 맞추기 시작</button></div>
+     <div class="line" style="margin-top:8px"><input id="sbIn" placeholder="다른 기기에서 받은 연결 링크 붙여 넣기" style="flex:1;min-width:0;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px"><button class="btn" id="sbJoin">연결</button></div></div>
+    <div id="sbOnBox" hidden class="line"><button class="btn" id="sbCopyBtn">다른 기기 연결 링크 복사</button><button class="btn" id="sbStop">이 기기 맞추기 끄기</button></div>
+    <p id="sbMsg" class="hint" style="color:var(--mute)"></p>
+   </div>
    <details id="move"><summary>기록 옮기기</summary>
     <p class="hint" style="color:var(--mute)">다른 기기나 다른 주소의 메트로놈으로 기록을 옮길 때 써요. 내보내기를 누르면 기록이 복사되고, 옮길 곳에서 아래 칸에 붙여 넣고 가져오기를 누르세요.</p>
     <div class="line"><button class="btn" id="exp">기록 내보내기(복사)</button><button class="btn p" id="imp">가져오기</button></div>
@@ -393,13 +399,64 @@ function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({v:1,settings:S,
 function piece(n){const id=pid(n);return pieces[id]||{schema:1,kind:'hanon',book:'Hanon: The Virtuoso Pianist',no:n,best:0,goal:108,last:0,lastAt:0,count:0,secs:0}}
 
 /* ---------- storage: artifact db (shared across devices), local fallback ---------- */
-async function putPiece(p){const id=pid(p.no);pieces[id]=p;saveLocal();if(db){try{await db.doc('pieces/'+id).set(p)}catch(e){setSync('err')}}}
-async function putSession(s){sessions=sessions.filter(x=>x.id!==s.id);sessions.unshift(s);sessions.sort((a,b)=>b.at-a.at);saveLocal();if(db){try{await db.doc('sessions/'+s.id).set(s)}catch(e){setSync('err')}}}
-async function dropSession(id){sessions=sessions.filter(s=>s.id!==id);saveLocal();if(db){try{await db.doc('sessions/'+id).delete()}catch(e){}}}
-function setSync(st){const el=$('sync');
+async function putPiece(p){const id=pid(p.no);pieces[id]=p;saveLocal();sbQueue('piece',id,p);if(db){try{await db.doc('pieces/'+id).set(p)}catch(e){setSync('err')}}}
+async function putSession(s){sessions=sessions.filter(x=>x.id!==s.id);sessions.unshift(s);sessions.sort((a,b)=>b.at-a.at);saveLocal();sbQueue('session',s.id,s);if(db){try{await db.doc('sessions/'+s.id).set(s)}catch(e){setSync('err')}}}
+async function dropSession(id){sessions=sessions.filter(s=>s.id!==id);saveLocal();sbQueue('session',id,null);if(db){try{await db.doc('sessions/'+id).delete()}catch(e){}}}
+
+/* ---------- 기기 사이 맞추기 (GitHub 페이지): Supabase 저장소 ----------
+   표는 직접 열 수 없고 hanon_pull/hanon_push 함수로만 닿아요. 함수는 이 기기에만 있는 "동기화 코드"의
+   해시로 기록 공간을 가르기 때문에, 페이지 주소나 아래 공개 키만으로는 남의 기록을 읽거나 고칠 수 없어요. */
+const SB={url:'https://spmwyrrnngterqfsvvkv.supabase.co',key:'sb_publishable_QeZCSV8A6Aly_b5x2UZyvQ_zJ4aCI-5'};
+const SK='hanon-sync-v1';
+let sb=(()=>{try{return JSON.parse(localStorage.getItem(SK)||'null')}catch(e){return null}})()||{code:'',since:null,q:{}};
+const sbSave=()=>{try{localStorage.setItem(SK,JSON.stringify(sb))}catch(e){}};
+const sbOn=()=>!window.claude&&!!sb.code;
+let sbBusy=false,sbTimer=null,sbState='';
+async function sbRpc(fn,args){const r=await fetch(SB.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB.key,'Content-Type':'application/json'},body:JSON.stringify(args)});if(!r.ok)throw new Error(fn+' '+r.status);return r.json()}
+function sbQueue(kind,id,data){if(!sbOn())return;sb.q[kind+'/'+id]={kind,id,data:data||{},deleted:!data};sbSave();clearTimeout(sbTimer);sbTimer=setTimeout(sbSync,1500)}
+function sbQueueAll(){for(const id in pieces)sb.q['piece/'+id]={kind:'piece',id,data:pieces[id],deleted:false};sessions.forEach(x=>{sb.q['session/'+x.id]={kind:'session',id:x.id,data:x,deleted:false}});sbSave()}
+function mergePiece(a,b){if(!a)return b;if(!b)return a;const n=(b.lastAt||0)>(a.lastAt||0)?{...a,...b}:{...b,...a};
+ n.best=Math.max(a.best||0,b.best||0);n.count=Math.max(a.count||0,b.count||0);n.secs=Math.max(a.secs||0,b.secs||0);return n}
+async function sbSync(){
+ if(!sbOn()||sbBusy)return;sbBusy=true;
+ try{
+  const docs=Object.values(sb.q);
+  for(let i=0;i<docs.length;i+=500){await sbRpc('hanon_push',{code:sb.code,docs:docs.slice(i,i+500)});docs.slice(i,i+500).forEach(d=>{if(sb.q[d.kind+'/'+d.id]===d)delete sb.q[d.kind+'/'+d.id]})}
+  sbSave();
+  const rows=await sbRpc('hanon_pull',{code:sb.code,since:sb.since});let changed=false,repush=[];
+  for(const r of rows){
+   if(r.kind==='session'){const had=sessions.some(x=>x.id===r.id);
+    if(r.deleted){if(had){sessions=sessions.filter(x=>x.id!==r.id);changed=true}}
+    else{const cur=sessions.find(x=>x.id===r.id);if(!cur||JSON.stringify(cur)!==JSON.stringify(r.data)){sessions=sessions.filter(x=>x.id!==r.id);sessions.push(r.data);changed=true}}}
+   else if(r.kind==='piece'&&!r.deleted){const m=mergePiece(pieces[r.id],r.data);if(JSON.stringify(m)!==JSON.stringify(pieces[r.id])){pieces[r.id]=m;changed=true}
+    if(JSON.stringify(m)!==JSON.stringify(r.data))repush.push(r.id)}
+   if(!sb.since||r.updated_at>sb.since)sb.since=r.updated_at}
+  if(changed){sessions.sort((a,b)=>b.at-a.at);saveLocal();renderLower()}
+  repush.forEach(id=>{sb.q['piece/'+id]={kind:'piece',id,data:pieces[id],deleted:false}});
+  sbSave();sbState='ok';if(repush.length){sbBusy=false;return sbSync()}
+ }catch(e){sbState='err'}
+ sbBusy=false;sbShow()}
+function sbShow(){if(window.claude)return;$('sbBox').hidden=false;
+ const on=!!sb.code;$('sbOff').hidden=on;$('sbOnBox').hidden=!on;
+ if(on)$('sync').textContent=sbState==='err'?'기록 저장소에 닿지 못했어요. 이 기기에 저장해 두고 연결되면 다시 맞춰요.':'기록이 연결된 기기(휴대폰·맥북)끼리 자동으로 맞춰져요.'}
+function sbStart(code){sb={code,since:null,q:{}};sbQueueAll();sbSave();sbShow();sbSync()}
+function sbLink(){return location.origin+location.pathname+'#sync='+sb.code}
+function sbInit(){
+ if(window.claude)return;
+ const m=location.hash.match(/sync=([0-9a-f]{32,})/i);
+ if(m){history.replaceState(null,'',location.pathname+location.search);if(m[1]!==sb.code)sbStart(m[1].toLowerCase())}
+ $('sbNew').onclick=()=>{const b=crypto.getRandomValues(new Uint8Array(20));sbStart([...b].map(x=>x.toString(16).padStart(2,'0')).join(''));sbCopy()};
+ $('sbJoin').onclick=()=>{const v=($('sbIn').value.match(/[0-9a-f]{32,}/i)||[])[0];if(!v){$('sbMsg').textContent='연결 링크나 코드를 그대로 붙여 넣어 주세요.';return}sbStart(v.toLowerCase());$('sbIn').value=''};
+ $('sbCopyBtn').onclick=sbCopy;
+ $('sbStop').onclick=()=>{sb={code:'',since:null,q:{}};sbSave();sbState='';sbShow();setSync('local')};
+ sbShow();if(sb.code)sbSync();
+ setInterval(sbSync,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sbSync()});addEventListener('online',sbSync)}
+async function sbCopy(){try{await navigator.clipboard.writeText(sbLink());$('sbMsg').textContent='연결 링크를 복사했어요. 다른 기기(맥북)에서 이 링크를 열면 같은 기록이 보여요. 링크는 비밀번호처럼 다른 사람에게 주지 마세요.'}
+ catch(e){$('sbMsg').textContent='이 링크를 다른 기기에서 열어 주세요: '+sbLink()}}
+function setSync(st){const el=$('sync');if(st==='local'&&sbOn())return sbShow();
  if(st==='live')el.textContent='기록은 이 페이지에 저장되어 Mac과 휴대폰에서 같이 보여요.';
  else if(st==='err')el.textContent='기록 서버에 닿지 못해 이 브라우저에만 저장하고 있어요.';
- else el.textContent=window.claude?'이 브라우저에만 기록하고 있어요. claude.ai에 로그인한 상태로 열면 기기 사이에 기록이 이어져요.':'기록은 이 기기의 브라우저에 저장돼요. 다른 기기와 맞추려면 아래 「기록 옮기기」를 쓰세요.'}
+ else el.textContent=window.claude?'이 브라우저에만 기록하고 있어요. claude.ai에 로그인한 상태로 열면 기기 사이에 기록이 이어져요.':'기록은 이 기기의 브라우저에 저장돼요. 아래 버튼을 누르면 휴대폰과 맥북 기록이 자동으로 맞춰져요.'}
 async function initDb(){
  try{db=window.claude?.use?await window.claude.use('db'):null}catch(e){db=null}
  if(!db){setSync('local');return}
@@ -821,7 +878,7 @@ addEventListener('claude:export',e=>e.detail.setRows('#log',sessions.map(s=>({'�
 
 /* ---------- boot ---------- */
 loadLocal();S.accent='bar';S.subSound=true;S.meter=defMeter(S.sel);S.sub=1;if(!S.def90){S.bpm=90;S.def90=true;saveLocal()}if(!S.defVol){S.vol=1;S.defVol=true;saveLocal()}S.perRun=false;S.seq=false;S.autoT=false;
-const boot=d=>{if(d&&d.S)Object.assign(S,d.S);S.sub=1;S.seq=false;S.autoT=false;renderTop();renderLower();initDb()};
+const boot=d=>{if(d&&d.S)Object.assign(S,d.S);S.sub=1;S.seq=false;S.autoT=false;renderTop();renderLower();initDb();sbInit()};
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({S}));
 hot?.ready?hot.ready(boot):boot(hot?.data??{});
