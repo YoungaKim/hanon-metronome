@@ -236,7 +236,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
 <body>
 <section id="top" class="band">
  <div class="wrap">
-  <header>
+  <header hidden>
    <h1>하농 메트로놈</h1>
    <div id="cur" hidden>하농 <b id="curNo">1</b>번 · 최고 <b id="curBest">-</b> · 목표 <b id="curGoal">108</b></div>
   </header>
@@ -244,7 +244,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
    <div>
     <div class="dial">
      <div id="bpmBig" class="num" aria-live="polite">90</div>
-     <div class="unit"><b>BPM</b>4분음표 한 박에 한 번</div>
+     <div class="unit" hidden><b>BPM</b>4분음표 한 박에 한 번</div>
      <div class="step">
       <button class="rb" id="m5" aria-label="5 내리기">−5</button>
       <button class="rb" id="m1" aria-label="1 내리기">−1</button>
@@ -253,7 +253,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
      </div>
     </div>
     <input type="range" id="bpm" min="30" max="240" value="90" aria-label="BPM">
-    <div class="felt"></div>
+    <div class="felt" hidden></div>
     <div id="keys" aria-hidden="true"></div>
     <div id="live" aria-live="off">연주 <b id="vT">-</b> · 고르기 <b id="vS">-</b> · 흔들림 <b id="vJ">-</b> · 추천 <b id="vN">-</b></div>
     <div class="meta" hidden>
@@ -293,7 +293,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
       <label>올릴 BPM<input type="number" id="rampStep" min="1" max="20" inputmode="numeric"></label>
       <label>목표 BPM<input type="number" id="rampTarget" min="30" max="240" inputmode="numeric"></label>
      </div>
-     <div class="line"><button type="button" class="rb" id="run1" style="font:700 15px 'Noto Sans KR',sans-serif">한 번 칠 때마다</button><button type="button" class="rb" id="run2" style="font:700 15px 'Noto Sans KR',sans-serif">두 번 칠 때마다</button><span id="runInfo" style="color:var(--ivmute);font-size:14px"></span></div>
+     <div class="line" hidden><button type="button" class="rb" id="run1" style="font:700 15px 'Noto Sans KR',sans-serif">한 번 칠 때마다</button><button type="button" class="rb" id="run2" style="font:700 15px 'Noto Sans KR',sans-serif">두 번 칠 때마다</button><span id="runInfo" style="color:var(--ivmute);font-size:14px"></span></div>
      <div id="rampBar" hidden><div id="rampFill"></div></div>
      <div id="rampTxt" hidden>지금 템포에서 시작해 목표에 닿으면 그 템포를 유지해요.</div>
     </div>
@@ -304,8 +304,8 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
       <label>변동 BPM<input type="number" id="autoStep" min="1" max="20" inputmode="numeric"></label>
       <label>목표 BPM<input type="number" id="autoTarget" min="30" max="240" inputmode="numeric"></label>
      </div>
-     <div class="line"><button type="button" class="rb" id="arun1" style="font:700 15px 'Noto Sans KR',sans-serif">한 번 칠 때마다</button><button type="button" class="rb" id="arun2" style="font:700 15px 'Noto Sans KR',sans-serif">두 번 칠 때마다</button></div>
-     <div class="row"><span class="lab">기준</span><div class="seg" id="strictSeg"></div></div>
+     <div class="line" hidden><button type="button" class="rb" id="arun1" style="font:700 15px 'Noto Sans KR',sans-serif">한 번 칠 때마다</button><button type="button" class="rb" id="arun2" style="font:700 15px 'Noto Sans KR',sans-serif">두 번 칠 때마다</button></div>
+     <div class="row" hidden><span class="lab">기준</span><div class="seg" id="strictSeg"></div></div>
      <p id="amsg" class="hint" hidden></p>
     </div>
     <div class="go">
@@ -870,7 +870,7 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
 // 새 버전이 올라오면, 치고 있지 않을 때 저절로 새로고침(예전 버전이 남아 기록을 어지럽히지 않게)
-const APPV='2026-12-22-17h45';
+const APPV='2026-12-23-14h00';
 async function checkVersion(){if(window.claude||location.protocol!=='https:')return;
  try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(!m||m[1]===APPV)return;
@@ -1086,8 +1086,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running&&
 addEventListener('claude:export',e=>e.detail.setRows('#log',sessions.map(s=>({'날짜':new Date(s.at).toLocaleString('ko-KR'),'번호':'하농 '+s.no+'번','시작 BPM':String(s.startBpm),'도달 BPM':String(s.endBpm),'시간':mmss(+s.secs||0),'상태':s.clean?'깔끔':'연습 중'}))));
 
 /* ---------- boot ---------- */
-loadLocal();S.accent='bar';S.subSound=true;S.meter=defMeter(S.sel);S.sub=1;if(!S.def90){S.bpm=90;S.def90=true;saveLocal()}S.vol=1;recInit(); /* 음량은 기기에서 조절: 항상 최대 */S.perRun=false;S.ramp=false;repApply(); /* 점진 증속은 사용자 요청으로 뺌 */if(window.claude)S.autoT=false;
-const boot=d=>{if(d&&d.S)Object.assign(S,d.S);S.vol=1;S.sub=1;S.ramp=false;repApply();if(window.claude)S.autoT=false;renderTop();renderLower();initDb();sbInit();listenUI();
+loadLocal();S.accent='bar';S.subSound=true;S.meter=defMeter(S.sel);S.sub=1;if(!S.def90){S.bpm=90;S.def90=true;saveLocal()}S.vol=1;S.strict=75;recInit(); /* 음량은 기기에서 조절: 항상 최대 */S.perRun=false;S.ramp=false;repApply(); /* 점진 증속은 사용자 요청으로 뺌 */if(window.claude)S.autoT=false;
+const boot=d=>{if(d&&d.S)Object.assign(S,d.S);S.vol=1;S.strict=75;S.sub=1;S.ramp=false;repApply();if(window.claude)S.autoT=false;renderTop();renderLower();initDb();sbInit();listenUI();
  if(!window.claude)micToggle().then(()=>{if(mic&&S.autoT)$('autoT').checked=true;listenUI()})};
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({S}));
