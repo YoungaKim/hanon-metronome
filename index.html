@@ -64,6 +64,7 @@ h1{font:800 clamp(26px,4vw,40px)/1.05 Archivo,"Noto Sans KR",sans-serif;margin:0
 #recBtn[aria-pressed=true]{color:#ffb4a8;border-color:#ffb4a8}
 ul.log .rc{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 ul.log .rc button,#recList button{height:34px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px}
+#allView{position:fixed;inset:0;z-index:50;background:var(--bg);color:var(--ink);overflow:auto;padding-bottom:40px}#allView h3{margin:22px 0 4px;font-size:18px}
 #recBox{margin:14px 0 4px}#recBox[hidden]{display:none}
 #listenBtn{flex:0 0 auto;height:60px;padding:0 16px;border-radius:14px;border:1px solid #3a3a3d;background:var(--lac2);color:var(--ivmute);font-weight:700}
 #listenBtn.blocked{color:#ffd27a;border-color:#ffd27a}
@@ -181,6 +182,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
 #noSel{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:800 18px Archivo,sans-serif;padding:0 6px}
 #score .wrap{padding-top:14px;padding-bottom:14px}
 #sPrev,#sNext{min-width:44px;font-size:22px}
+#paper .exl{font:700 14px 'Noto Sans KR',sans-serif;color:#555;margin:2px 0 4px}
 #sNxTgl[aria-pressed=true]{background:var(--felt);border-color:var(--felt);color:#fff}
 .sh .nav{display:flex;gap:8px}
 .paper{background:#fff;border-radius:12px;padding:clamp(8px,2vw,24px);box-shadow:0 1px 0 var(--line)}
@@ -387,6 +389,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
    </div>
    <h2 class="sec" style="font-size:24px">최근 연습</h2>
    <ul class="log" id="log"></ul>
+   <p style="margin:8px 0 0"><a href="#all" class="btn" id="allBtn" style="display:inline-flex;align-items:center;height:40px;padding:0 14px;text-decoration:none">전체 보기</a></p>
    <details id="recBox" hidden><summary>녹음 <span id="recN"></span></summary><p id="recInfo" class="hint" style="color:var(--mute)"></p><ul class="log" id="recList"></ul></details>
    <p id="sync">기록을 불러오는 중…</p>
    <div id="sbBox" hidden style="margin:10px 0 6px">
@@ -405,6 +408,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
  </div>
 </section>
 
+<section id="allView" hidden><div class="wrap"><div class="sh" style="margin:14px 0"><a href="#" class="btn" id="allBack" style="display:inline-flex;align-items:center;height:44px;padding:0 14px;text-decoration:none">‹ 돌아가기</a><b id="allN" style="color:var(--mute);font-weight:500"></b></div><div id="allList"></div></div></section>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="undo">되돌리기</button></div>
 
 <script>
@@ -555,7 +559,7 @@ function sched(){
  while(nextT<ac.currentTime+0.12){
   const i=tick%per(),lv=level(i);
   if(tempoChg&&i===0){bell(nextT,tempoChg>0);tempoChg=0}else if(S.subSound||i%S.sub===0)click(nextT,lv);
-  if(waitPlay){waitBeats.push(nextT);if(waitBeats.length>64)waitBeats.shift()}visQ.push({t:nextT,i});if(mic&&bars>=0)for(let k=0;k<4/S.sub;k++)grid.push({t:nextT+k*60/S.bpm/4,bar:bars});
+  if(waitPlay){waitBeats.push(nextT);if(waitBeats.length>64)waitBeats.shift()}visQ.push({t:nextT,i});if(mic&&bars>=0)for(let k=0;k<4/S.sub;k++)grid.push({t:nextT+k*60/S.bpm/4,bar:bars,k});
   nextT+=60/S.bpm/S.sub;tick++;
   const pre=bars<0;if(tick%per()===0)onBar();
   if(tick%S.sub===0&&seqOn&&!pre)beatDone();
@@ -632,7 +636,7 @@ function takeDoc(t){const secs=Math.round(t.secs()),sc=t.scores.length?Math.roun
 let logT=null;const takeSave=t=>{if(t.mode==='free'&&!t.confirmed)return;const r=putSession(takeDoc(t));clearTimeout(logT);logT=setTimeout(renderLower,200);return r};
 function takeStep(t){const b=t.bars(),L=(t.mode==='metro'&&seqOn)?null:runLen();t.no=S.sel;
  if(t.stage==='start'&&b>=BAR_EVAL){t.stage='mid';takeSave(t)}
- if(L&&b>=L){t.stage='final';takeFinish(t);return true}
+ if(L&&b>=L){t.stage='final';takeFinish(t);if(t.no<31)preferNo=t.no+1;return true}
  return false}
 async function takeFinish(t){
  if(t.done)return;t.done=true;t.live=false;
@@ -719,13 +723,24 @@ let shownScore=0;
 // 악보에 보여 줄 번호: 「다음 번호 악보」를 켜면 지금 연습하는 번호 + 1(연습 번호는 그대로)
 function scoreNo(){return S.scoreNext?Math.min(60,S.sel+1):S.sel}
 const preloaded=new Set();
+// 다음 번호 미리 보기: 상행·하행 첫 마디만 크게(1~20번은 악보 원본에서 다시 그림, 21번부터는 스캔의 첫 줄)
+const EXA=new Set([21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,40,43,44,45,47,48,49,50,51,53,54,55,56,58,59,60]),EXD=new Set([21,22,23,24,25,26,27,28,29,30,31]);
+function exUrls(n){const nn=String(n).padStart(2,'0');if(n<=20)return [['상행','scores/n'+nn+'-a.svg'],['하행','scores/n'+nn+'-d.svg']];
+ const r=[];if(EXA.has(n))r.push([EXD.has(n)?'상행':'첫 줄','scores/n'+n+'-a.png']);if(EXD.has(n))r.push(['하행','scores/n'+n+'-d.png']);return r}
+function showExcerpt(n){const u=exUrls(n);if(!u.length)return false;
+ $('sTitle').textContent='다음 번호 · 하농 '+n+'번'+(TITLES[n]?' · '+TITLES[n]:'');$('sPrev').disabled=S.sel<=1;$('sNext').disabled=S.sel>=60;
+ if(shownScore==='x'+n)return true;shownScore='x'+n;
+ $('paper').innerHTML=u.map(([l,src])=>`<div class="exl">${l}</div><img src="${src}" alt="하농 ${n}번 ${l}" style="width:100%;display:block;margin-bottom:10px">`).join('');
+ $('sCredit').textContent='전체 악보는 「다음 번호 악보」를 끄면 볼 수 있어요.';exUrls(n+1).forEach(([,src])=>{const i=new Image();i.src=src});return true}
 function preloadScore(n){if(n<1||n>60||preloaded.has(n))return;preloaded.add(n);const nn=String(n).padStart(2,'0');
  (n<=20?['scores/h'+nn+'-'+(matchMedia('(min-width:720px)').matches?'wide':'phone')+'.svg']:Array.from({length:SCN[n]||0},(_,i)=>'scores/h'+n+'-'+(i+1)+'.png')).forEach(u=>{const i=new Image();i.src=u})}
 function renderScore(){
  const ns=$('noSel');if(!ns.options.length)ns.innerHTML=Array.from({length:60},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');ns.value=S.sel;
  const nx=!!S.scoreNext&&S.sel<60,n=scoreNo();$('sNxTgl').setAttribute('aria-pressed',String(nx));$('sNxTgl').disabled=S.sel>=60;
  const open=!!S.scoreOpen;$('sBody').hidden=!open;$('sTgl').textContent=open?'악보 접기':'악보 보기';$('sTgl').setAttribute('aria-expanded',String(open));
- if(!open)return;$('sTitle').textContent=(nx?'다음 번호 · ':'')+'하농 '+n+'번 악보'+(TITLES[n]?' · '+TITLES[n]:'');
+ if(!open)return;
+ if(nx&&showExcerpt(n))return;
+ $('sTitle').textContent=(nx?'다음 번호 · ':'')+'하농 '+n+'번 악보'+(TITLES[n]?' · '+TITLES[n]:'');
  $('sPrev').disabled=S.sel<=1;$('sNext').disabled=S.sel>=60;preloadScore(n+1);
  if(shownScore===n)return;shownScore=n;
  const pp=$('paper'),nn=String(n).padStart(2,'0');
@@ -739,8 +754,20 @@ function renderScore(){
   pp.innerHTML='<div class="none">하농 '+n+'번 악보는 아직 준비 중이에요.<br><a href="https://imslp.org/wiki/The_Virtuoso_Pianist_(Hanon,_Charles-Louis)">IMSLP에서 보기</a> (퍼블릭 도메인 판본)</div>';
   $('sCredit').textContent=''}}
 function miniTxt(){$('mBpm').textContent=S.bpm;$('mTxt').textContent='BPM · 하농 '+S.sel+'번'+(running?' · '+$('barNo').textContent:'')+(lres&&lres.src==='mic'?' · 연주 '+lres.bpm+' · '+lres.score+'점':'');$('mPlay').textContent=running?'정지':'시작';$('mPlay').classList.toggle('on',running)}
+function logRow(s){const d=new Date(s.at);
+  const st=s.stage==='final'?'최종':s.stage==='mid'?(s.partial?'치는 중':'16마디'):s.stage==='start'?(s.partial?'치는 중':'짧게 침'):'';
+  const ex=[s.score!=null?'고르기 '+esc(s.score)+'점':(s.stage==='final'||s.stage==='mid')?'점수 없음(마이크에 음이 거의 안 들림)':'',s.jitterMs!=null?'흔들림 '+esc(s.jitterMs)+'ms':'',s.next!=null?'추천 '+esc(s.next):''].filter(Boolean).join(' · ');
+  return `<li><span class="t">하농 ${esc(s.no)}${s.to&&s.to!==s.no?'~'+esc(s.to):''}번 <span style="font-weight:500;font-size:14px;color:var(--mute)">${st}</span></span><span class="r">${esc(s.startBpm===s.endBpm?s.endBpm:s.startBpm+'→'+s.endBpm)}<small>${mmss(+s.secs||0)}</small></span><span class="s">${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}${ex?' · '+ex:''}</span>${recBtns(s)}</li>`}
+// 전체 기록 화면(#all): 날짜별로 모든 연습
+function showAll(){const on=location.hash==='#all';$('allView').hidden=!on;document.body.style.overflow=on?'hidden':'';if(!on)return;
+ const by={};sessions.forEach(x=>{const k=dayKey(x.at);(by[k]=by[k]||[]).push(x)});
+ $('allN').textContent='모두 '+sessions.length+'개';
+ $('allList').innerHTML=Object.keys(by).sort((a,b)=>by[b][0].at-by[a][0].at).map(k=>{const d=new Date(by[k][0].at),mins=Math.round(by[k].reduce((a,x)=>a+(+x.secs||0),0)/60);
+  return `<h3>${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 <small style="color:var(--mute);font-weight:500">${by[k].length}개 · ${mins}분</small></h3><ul class="log">${by[k].map(logRow).join('')}</ul>`}).join('')||'<p>아직 기록이 없어요.</p>';
+ $('allView').scrollTop=0}
+addEventListener('hashchange',showAll);
 function renderLower(){
- renderScore();miniTxt();
+ renderScore();miniTxt();if(location.hash==='#all')showAll();
  const p=piece(S.sel);
  $('curNo').textContent=S.sel;$('curBest').textContent=p.best||'-';$('curGoal').textContent=p.goal;
  $('parts').innerHTML=PARTS.map(pt=>`<div class="part"><h3>${pt.name}</h3><div class="grid">${
@@ -751,10 +778,7 @@ function renderLower(){
  $('dBestIn').value=p.best||'';$('dGoalIn').value=p.goal;
  const hs=sessions.filter(s=>s.piece===pid(S.sel)).slice(0,24).reverse(),mx=Math.max(p.goal,...hs.map(s=>s.endBpm));
  $('hist').innerHTML=hs.length?hs.map(s=>`<i class="${s.clean?'c':''}" style="height:${clamp(s.endBpm/mx*100,6,100)}%" title="${esc(s.endBpm)}"></i>`).join(''):'<span class="hint" style="color:var(--mute);align-self:center">아직 이 번호의 연습 기록이 없어요.</span>';
- $('log').innerHTML=sessions.slice(0,12).map(s=>{const d=new Date(s.at);
-  const st=s.stage==='final'?'최종':s.stage==='mid'?(s.partial?'치는 중':'16마디'):s.stage==='start'?(s.partial?'치는 중':'짧게 침'):'';
-  const ex=[s.score!=null?'고르기 '+esc(s.score)+'점':'',s.jitterMs!=null?'흔들림 '+esc(s.jitterMs)+'ms':'',s.next!=null?'추천 '+esc(s.next):''].filter(Boolean).join(' · ');
-  return `<li><span class="t">하농 ${esc(s.no)}${s.to&&s.to!==s.no?'~'+esc(s.to):''}번 <span style="font-weight:500;font-size:14px;color:var(--mute)">${st}</span></span><span class="r">${esc(s.startBpm===s.endBpm?s.endBpm:s.startBpm+'→'+s.endBpm)}<small>${mmss(+s.secs||0)}</small></span><span class="s">${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}${ex?' · '+ex:''}</span>${recBtns(s)}</li>`}).join('')||'<li><span class="s">치기 시작하면 여기에 기록돼요.</span></li>';
+ $('log').innerHTML=sessions.slice(0,12).map(logRow).join('')||'<li><span class="s">치기 시작하면 여기에 기록돼요.</span></li>';
  const today=dayKey(Date.now());
  $('stToday').textContent=Math.round(sessions.filter(s=>dayKey(s.at)===today).reduce((a,s)=>a+(+s.secs||0),0)/60)+'분';
  const days=new Set(sessions.map(s=>dayKey(s.at)));let st=0,d=new Date();if(!days.has(dayKey(d)))d.setDate(d.getDate()-1);
@@ -822,12 +846,16 @@ function pcAt(buf,st,sr,dur){const L=Math.round(sr*Math.min(0.1,Math.max(0.04,du
  let best=0;for(const i of [2,4,5,7,9,11])if(ch[i]>ch[best])best=i; // 1~20번은 모두 C장조 흰건반
  const tot=ch.reduce((p,c)=>p+c,0);return tot>0&&ch[best]/tot>0.12?best:-1}
 // semi-global edit distance: whole query vs best-matching stretch of the template
-function semiDist(q,t){let prev=new Int16Array(t.length+1),cur=new Int16Array(t.length+1);
- for(let i=1;i<=q.length;i++){cur[0]=i;for(let j=1;j<=t.length;j++){const c=prev[j-1]+(q[i-1]===t.charCodeAt(j-1)?0:1);cur[j]=Math.min(c,prev[j]+1,cur[j-1]+1)}[prev,cur]=[cur,prev]}
+// 악보의 음을 건너뛰는 값은 싸게(0.25): 울림 속 여린 음은 마이크가 자주 놓침
+function semiDist(q,t){let prev=new Float32Array(t.length+1),cur=new Float32Array(t.length+1);
+ for(let i=1;i<=q.length;i++){cur[0]=i;for(let j=1;j<=t.length;j++){const c=prev[j-1]+(q[i-1]===t.charCodeAt(j-1)?0:1);cur[j]=Math.min(c,prev[j]+1,cur[j-1]+0.25)}[prev,cur]=[cur,prev]}
  let m=1e9;for(let j=0;j<=t.length;j++)m=Math.min(m,prev[j]);return m}
+// 차례대로 치는 습관: 지금 번호를 끝까지 친 뒤에는 다음 번호를 기준을 낮춰 먼저 봄
+let preferNo=0;
 function guessNo(pcs){const q=pcs.map(p=>'0123456789ab'.charCodeAt(p));const r=[];
  for(const k in HPC)r.push([semiDist(q,HPC[k]),+k]);r.sort((x,y)=>x[0]-y[0]);
- return r[0][0]<=q.length*0.3&&r[1][0]-r[0][0]>=2?r[0][1]:0}
+ if(preferNo&&HPC[preferNo]&&HPC[S.sel]){const dp=r.find(x=>x[1]===preferNo)[0],dc=r.find(x=>x[1]===S.sel)[0];if(dp<=q.length*0.45&&dp<=dc-1)return preferNo}
+ return r[0][0]<=q.length*0.3&&r[1][0]-r[0][0]>=1.5?r[0][1]:0}
 // 자유 연주 속도: 놓친 음이 있어도 16분음표 간격(p)을 찾음. 음 사이 간격이 p의 정수배라고 보고 가장 잘 맞는 p를 고름
 function freeStats(on){
  if(on.length<10)return null;
@@ -870,7 +898,7 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
 // 새 버전이 올라오면, 치고 있지 않을 때 저절로 새로고침(예전 버전이 남아 기록을 어지럽히지 않게)
-const APPV='2026-12-23-14h00';
+const APPV='2026-12-23-14h30';
 async function checkVersion(){if(window.claude||location.protocol!=='https:')return;
  try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(!m||m[1]===APPV)return;
@@ -945,7 +973,7 @@ function readPitches(){ // pitch of each new note, then guess the exercise
   const p=pcAt(b,pre,sr,dur);pOk.push({t,ok:p>=0});if(pOk.length>200)pOk.shift();if(p>=0){pcs.push(p);pcNew++;if(pcs.length>48)pcs.shift()}}
  if(pcs.length<24||pcNew<8)return;pcNew=0;
  const g=guessNo(pcs.slice(-24));
- if(g&&g===lastGuess&&g!==S.sel&&S.sel<=31&&Date.now()>pcHold){const prev=S.sel;selectNo(g,true);pcs=[];lastGuess=0;undoData={kind:'no',prev};toast('하농 '+g+'번을 치고 계신 것 같아 바꿨어요',true);return}
+ if(g&&g===lastGuess&&g!==S.sel&&S.sel<=31&&Date.now()>pcHold){const prev=S.sel;preferNo=0;selectNo(g,true);pcs=[];lastGuess=0;undoData={kind:'no',prev};toast('하농 '+g+'번을 치고 계신 것 같아 바꿨어요',true);return}
  lastGuess=g}
 // 피아노로 하농을 치는 소리인지: 음 간격이 16분음표 격자에 잘 맞고, 음 높이가 또렷하고, 속도가 말이 되고, 두 번 연속 비슷한 속도
 function playedStats(now){const r=freeStats(onsetsL.filter(t=>t>now-12));if(!r)return null;
@@ -972,13 +1000,13 @@ function evalLive(){
   else if(!armed&&S.autoT&&lres&&lres.src==='mic'&&!freeApplied&&(lres.secs||0)>=6&&lres.next!==S.bpm){freeApplied=true;setBpm(lres.next);toast('추천 템포 '+lres.next+' BPM으로 맞췄어요',false)}
   return}
  const per16=60/S.bpm/4; // 하농 음표는 16분음표
- const done=grid.filter(g=>g.t<now-0.15);const bars=[...new Set(done.map(g=>g.bar))].filter(b=>b>lastBar);
+ const done=grid.filter(g=>g.t<now-0.15),curBar=grid.reduce((m,g)=>Math.max(m,g.bar),-1);const bars=[...new Set(done.map(g=>g.bar))].filter(b=>b>lastBar&&b<curBar); // 마디가 다 지나간 뒤에만 평가(예전엔 첫 칸만 보고 100점이 나왔음)
  bars.forEach(b=>{
-  const slots=done.filter(g=>g.bar===b),devs=[];
+  const slots=done.filter(g=>g.bar===b&&g.k>0),devs=[]; // 박 위 칸은 메트로놈 소리가 마이크에 들어와 점수를 부풀려서 뺌
   slots.forEach(g=>{let best=null;for(const t of onsetsL){const d=t-g.t;if(Math.abs(d)<per16*0.45&&(best===null||Math.abs(d)<Math.abs(best)))best=d}if(best!==null)devs.push(best)});
   barStats.push({bar:b,hit:devs.length/slots.length,devs,per:per16});lastBar=b});
  if(barStats.length>64)barStats.splice(0,barStats.length-64);
- grid=grid.filter(g=>g.t>now-4);
+ grid=grid.filter(g=>g.t>now-12);
  if(!bars.length)return;
  const recent=barStats.slice(-16),off=med(recent.flatMap(s=>s.devs));
  const scoreBar=s=>s.hit<0.3?-1:scoreOf(sdev(s.devs.map(d=>d-off))/s.per*100);
@@ -1034,7 +1062,7 @@ $('lApply').onclick=()=>{if(lres){setBpm(lres.next);toast('메트로놈을 '+lre
 $('lSave').onclick=saveAnalysis;
 $('play').onclick=toggle;
 $('mPlay').onclick=toggle;
-function selectNo(n,keep){if(n<1||n>60||n===S.sel)return;S.sel=n;S.meter=defMeter(n);sinceRamp=0;if(running&&!keep){tick=0;bars=0;visQ=[]}saveLocal();renderLower();renderTop()}
+function selectNo(n,keep){if(n<1||n>60||n===S.sel)return;S.sel=n;S.meter=defMeter(n);sinceRamp=0;if(running&&!keep){tick=0;bars=0;visQ=[];grid=[];lastBar=-1}saveLocal();renderLower();renderTop()}
 $('noSel').onchange=e=>selectNo(+e.target.value);
 $('sTgl').onclick=()=>{S.scoreOpen=!S.scoreOpen;saveLocal();renderScore()};
 $('sNxTgl').onclick=()=>{S.scoreNext=!S.scoreNext;if(S.scoreNext)S.scoreOpen=true;saveLocal();renderScore()};
