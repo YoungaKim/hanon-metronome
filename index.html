@@ -565,6 +565,7 @@ function sched(){
   const i=tick%per(),lv=level(i);
   if(tempoChg&&i===0){bell(nextT,tempoChg>0);tempoChg=0}else if(S.subSound||i%S.sub===0)click(nextT,lv);
   if(waitPlay){waitBeats.push(nextT);if(waitBeats.length>64)waitBeats.shift()}visQ.push({t:nextT,i});if(mic&&bars>=0)for(let k=0;k<4/S.sub;k++)grid.push({t:nextT+k*60/S.bpm/4,bar:bars,k});
+  if(seqOn&&i%S.sub===0){beatLog.push(nextT);if(beatLog.length>96)beatLog.shift()}
   nextT+=60/S.bpm/S.sub;tick++;
   const pre=bars<0;if(tick%per()===0)onBar();
   if(tick%S.sub===0&&seqOn&&!pre)beatDone();
@@ -574,6 +575,8 @@ function beatDone(){seqBeat++;const L=runBeats();
  // 반복 연습: 한 번호를 마지막 마디까지 칠 때마다 정한 BPM만큼 올리고(목표에서 멈춤) 다음 번호로. 뒤에 이어 칠 게 있으면 마지막 마디는 건너뜀
  const lastPass=!S.rep||S.sel>=S.seqTo;
  if(!L||seqBeat<L-(S.rep&&!lastPass?S.meter:0)+S.seqGap)return;
+ nextNo()}
+function nextNo(){
  seqDone.push(S.sel);
  if(metroTake){const t=metroTake;metroTake=null;t.stage='final';takeFinish(t)}
  if(S.sel>=S.seqTo){seqOn=false;stopAt=setTimeout(()=>{if(running)stop()},Math.max(0,(nextT-ac.currentTime)*1000));return}
@@ -582,6 +585,25 @@ function beatDone(){seqBeat++;const L=runBeats();
  if(S.rep)setTimeout(showBpm,Math.max(0,(nextT-ac.currentTime)*1000));
  seqBeat=0;tick=0;S.meter=defMeter(S.sel);metroTake=newMetroTake();takeSave(metroTake);
  setTimeout(()=>{if(running){renderTop();renderLower()}},Math.max(0,(nextT-ac.currentTime)*1000))}
+// 이어 치기 중 1박 넘게 끊겼다가 다시 치기 시작하면, 번호가 끝날 무렵이면 거기를 새 번호 1마디로 맞춤
+// 끝나기 2마디 전부터: 번호를 넘기고(템포도 올림) 맞춤 · 이미 넘긴 뒤 4마디 안: 1마디 위치만 다시 맞춤(템포는 그대로)
+let beatLog=[],seqOns=[],lastRestart=-1e9;
+function heardInSeq(t){
+ if(!running||!seqOn||waitPlay)return;const beat=60/S.bpm,isClick=x=>beatLog.some(bt=>x>bt-0.02&&x<bt+0.08);
+ seqOns.push(t);seqOns=seqOns.filter(x=>x>t-6*beat);
+ const win=seqOns.filter(x=>x>t-beat*1.2);if(win.length<3||win.filter(x=>!isClick(x)).length<2)return;
+ const first=win[0];if(first<lastRestart+beat*4)return;
+ const prev=seqOns.filter(x=>x<first-0.01&&!isClick(x)).pop();if(prev!==undefined&&first-prev<=beat*1.25)return;
+ let bt=null,bd=1e9;beatLog.forEach(x=>{const d=Math.abs(x-first);if(d<bd){bd=d;bt=x}});if(bt===null||bd>beat*0.5)return;
+ const n=beatLog.filter(x=>x>=bt-0.005).length,L=runBeats();if(!L)return;
+ const lastPass=!S.rep||S.sel>=S.seqTo,end=L-(S.rep&&!lastPass?S.meter:0)+S.seqGap,at=seqBeat-n; // at: 다시 친 박이 지금 번호의 몇 번째 박 뒤인지
+ lastRestart=first;
+ if(at>=end-2*S.meter&&at<end){nextNo();if(!seqOn)return;setSeqPos(n);restartMsg='새 번호로 맞췄어요'}
+ else if(at>=0&&at<=4*S.meter&&at>0){setSeqPos(n);restartMsg='1마디 위치를 다시 맞췄어요'}
+ else return;
+ $('lmsg').textContent=restartMsg}
+let restartMsg='';
+function setSeqPos(n){seqBeat=n;tick=n;bars=(metroTake?metroTake.b0:bars)+Math.floor(n/per());if(metroTake)metroTake.t0=Date.now()-n*60/S.bpm*1000}
 // 예비 박 동안 들린 음: 한 박 안에 음이 3개 이상 몰리면(16분음표) 연주 시작으로 봄. 클릭 소리는 박마다 하나라 걸러져요
 function heardWhileWaiting(t){
  if(!waitPlay||!running)return;const beat=60/S.bpm;if(waitBeats.some(bt=>t>bt-0.02&&t<bt+0.08))return; // 메트로놈 클릭 소리가 마이크에 들어온 것
@@ -590,7 +612,7 @@ function heardWhileWaiting(t){
  let bi=-1,bd=1e9;waitBeats.forEach((bt,k)=>{const d=Math.abs(bt-first);if(d<bd){bd=d;bi=k}});
  if(bi<0||bd>beat*0.5)return;
  const n=waitBeats.length-bi; // 첫 음 박부터 지금까지 이미 잡아 둔 박 수
- const bt=waitBeats[bi];waitPlay=false;tick=n;bars=Math.floor(n/per());seqBeat=n;waitBeats=[];waitOn=[];
+ const bt=waitBeats[bi];waitPlay=false;lastRestart=first;tick=n;bars=Math.floor(n/per());seqBeat=n;waitBeats=[];waitOn=[];
  if(metroTake){metroTake.b0=0;metroTake.t0=Date.now()-Math.max(0,ac.currentTime-bt)*1000}}
 function onBar(){if(waitPlay)return;bars++;
  if(S.ramp&&!(mic&&S.autoT)&&S.bpm<S.rampTarget){sinceRamp++;
@@ -610,7 +632,7 @@ async function start(o){endFree();
  waitPlay=!!mic&&!o;waitBeats=[];waitOn=[]; /* 듣는 중이면 실제로 치기 시작한 박부터 1마디로 셈 */
  sinceRamp=0;visQ=[];lastLit=-1;nextT=ac.currentTime+0.08;
  if(o){tick=o.beat;bars=Math.floor(o.beat/per());nextT=Math.max(o.at,ac.currentTime+0.03)}
- clearTimeout(stopAt);seqOn=S.seq;seqBeat=0;seqDone=[];repPass=0;if(S.rep){S.bpm=S.repStart;showBpm()}
+ clearTimeout(stopAt);seqOn=S.seq;seqBeat=0;beatLog=[];seqOns=[];lastRestart=-1e9;seqDone=[];repPass=0;if(S.rep){S.bpm=S.repStart;showBpm()}
  if(seqOn){if(S.sel<S.seqFrom||S.sel>S.seqTo)S.sel=S.seqFrom;S.meter=defMeter(S.sel);renderTop();renderLower()}
  if(o)seqBeat=o.beat;
  sess={id:newId(),start:o?o.t0:Date.now(),startBpm:S.bpm,max:S.bpm,ramp:S.ramp,seq:seqOn,from:S.sel};metroTake=newMetroTake();if(o){metroTake.b0=0;metroTake.t0=metroTake.at=o.t0}takeSave(metroTake);
@@ -902,7 +924,7 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
 // 새 버전이 올라오면, 치고 있지 않을 때 저절로 새로고침(예전 버전이 남아 기록을 어지럽히지 않게)
-const APPV='2026-12-24-12h00';
+const APPV='2026-12-24-12h20';
 async function checkVersion(){if(window.claude||location.protocol!=='https:')return;
  try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(!m||m[1]===APPV)return;
@@ -959,7 +981,7 @@ async function micStart(){
  catch(e){mic=null;const first=!micBlocked;micBlocked=true;listenUI(first);const wantAuto=S.autoT;S.autoT=false;$('autoT').checked=false;$('amsg').hidden=!wantAuto;$('amsg').textContent='이 화면에서는 브라우저가 마이크 사용을 막고 있어요. https://youngakim.github.io/hanon-metronome/ 에서 열어 주세요.';return}
  micBlocked=false;yielded=false;try{bc&&bc.postMessage(TAB)}catch(e){}mic.getTracks().forEach(t=>t.onended=()=>{if(mic&&!listenOff){micStop(true);micToggle()}});
  msrc=ac.createMediaStreamSource(mic);proc=ac.createScriptProcessor(1024,1,1);mute=ac.createGain();mute.gain.value=0;
- const det=makeDet(t=>{if(playing||bellTimes.some(b=>t>b-0.02&&t<b+0.25))return;noteN++;heardWhileWaiting(t);onsetsL.push(t);if(onsetsL.length>4000)onsetsL.splice(0,2000);pendOn.push(t)});
+ const det=makeDet(t=>{if(playing||bellTimes.some(b=>t>b-0.02&&t<b+0.25))return;noteN++;heardWhileWaiting(t);heardInSeq(t);onsetsL.push(t);if(onsetsL.length>4000)onsetsL.splice(0,2000);pendOn.push(t)});
  ring=new Float32Array(ac.sampleRate*4);ringPos=0;pendOn=[];pcs=[];pcNew=0;lastGuess=0;
  proc.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);for(let i=0;i<x.length;i++){ring[ringPos]=x[i];ringPos=(ringPos+1)%ring.length}ringT=e.playbackTime;det(x,e.playbackTime-1024/ac.sampleRate,ac.sampleRate)};
  msrc.connect(proc);proc.connect(mute);mute.connect(ac.destination);
