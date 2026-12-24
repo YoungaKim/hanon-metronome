@@ -408,10 +408,12 @@ let sessions=[];    // {schema,id,piece,kind,no,at,startBpm,endBpm,secs,clean,ra
 let db=null,live=false;
 const TITLES={39:'24조 장·단음계',40:'반음계',41:'24조 아르페지오',42:'감7화음 아르페지오',43:'속7화음 아르페지오'};
 // 길이는 4분음표 수로 저장: 박자 설정과 상관없이 같은 길이. 1~30번: 상행 14 + 하행 14 + 끝음 1 = 29마디 (1~20번 2/4, 21~30번 4/4)
-const defMeter=n=>n<=20?2:n===31?3:4;
+const defMeter=n=>n<=20?2:n===31||n===41?3:n===39||n===42?2:4;
 // 1~20번 실제 마디 수(Schirmer판, 반복 없이): Mutopia 악보에서 셈
 const BARS={1:30,12:30,17:28,20:31};
-const defBeats=n=>n<=20?(BARS[n]||29)*2:n<=30?29*4:n===31?90:null; // 31번: 3/4 30마디(Schirmer 스캔에서 셈)
+// 반복 연습 순서: 1~31번 다음 39번(음계), 41번(아르페지오), 42번
+const SEQ=[...Array.from({length:31},(_,i)=>i+1),39,41,42];const seqNext=n=>SEQ.find(x=>x>n)??null;
+const defBeats=n=>n<=20?(BARS[n]||29)*2:n<=30?29*4:n===31?90:n===39?720:n===41?216:n===42?60:null; // 39번 2/4 음계 36개×10마디, 41번 3/4 24조×3마디, 42번 2/4 30마디(반복 없이, 스캔에서 셈) // 31번: 3/4 30마디(Schirmer 스캔에서 셈)
 const runBeats=()=>{const p=piece(S.sel);return p.beats??(p.bars?p.bars*defMeter(S.sel):defBeats(S.sel))};
 const runLen=()=>{const b=runBeats();return b?Math.max(1,Math.round(b/S.meter)):null};
 const every=()=>S.rampEvery;
@@ -550,7 +552,7 @@ function sched(){
 let clickTs=[],musN=0,repBase=90,repK=0,waitPlay=false,waitBeats=[],waitOn=[],repPass=0,seqOn=false,seqBeat=0,seqDone=[],stopAt=null;
 function beatDone(){seqBeat++;const L=runBeats();
  // 반복 연습: 같은 번호를 반복 횟수만큼 치며 칠 때마다 올리고, 다 치면 다음 번호를 처음 BPM으로. 뒤에 이어 칠 게 있으면 마지막 마디는 건너뜀
- const lastPass=!S.rep||(S.sel>=S.seqTo&&repLast());
+ const lastPass=!S.rep||(seqNext(S.sel)===null&&repLast());
  if(!L||seqBeat<L-(S.rep&&!lastPass?S.meter:0)+S.seqGap)return;
  nextNo()}
 const repLast=()=>repK>=Math.max(1,S.repN??DEF.repN)-1;
@@ -558,9 +560,9 @@ function nextNo(){
  seqDone.push(S.sel);
  if(metroTake){const t=metroTake;metroTake=null;t.stage='final';takeFinish(t)}
  const again=S.rep&&!repLast(); // 반복 횟수를 아직 못 채웠으면 같은 번호를 한 번 더
- if(!again&&S.sel>=S.seqTo){seqOn=false;stopAt=setTimeout(()=>{if(running)stop()},Math.max(0,(nextT-ac.currentTime)*1000));return}
+ if(!again&&(S.rep?seqNext(S.sel)===null:S.sel>=S.seqTo)){seqOn=false;stopAt=setTimeout(()=>{if(running)stop()},Math.max(0,(nextT-ac.currentTime)*1000));return}
  if(again){repK++;preferNo=S.sel}
- else{S.sel++;repK=0;preferNo=S.sel<31?S.sel:0} // 다음 번호로 가정. 다른 번호를 치면 번호 인식이 바꿔 줌(마디 수는 번호가 시작된 박부터 셈)
+ else{S.sel=S.rep?seqNext(S.sel):S.sel+1;repK=0;preferNo=S.sel<=31?S.sel:0} // 다음 번호로 가정. 다른 번호를 치면 번호 인식이 바꿔 줌(마디 수는 번호가 시작된 박부터 셈)
  if(S.rep){const nb=clamp(repBase+repK*S.repStep,30,240);if(nb!==S.bpm){tempoChg=Math.sign(nb-S.bpm);S.bpm=nb}}
  if(S.rep)setTimeout(showBpm,Math.max(0,(nextT-ac.currentTime)*1000));
  seqBeat=0;tick=0;S.meter=defMeter(S.sel);metroTake=newMetroTake();takeSave(metroTake);
@@ -574,10 +576,11 @@ function heardInSeq(t){
  const first=afterGap(seqOns.filter(x=>!isClick(x)),beat,seqTrim);if(first===null||first<lastRestart+beat*4)return;
  let bt=null,bd=1e9;beatLog.forEach(x=>{const d=Math.abs(x-first);if(d<bd){bd=d;bt=x}});if(bt===null||bd>beat*0.5)return;
  const n=beatLog.filter(x=>x>=bt-0.005).length,L=runBeats();if(!L)return;
- const lastPass=!S.rep||S.sel>=S.seqTo,end=L-(S.rep&&!lastPass?S.meter:0)+S.seqGap,at=seqBeat-n; // at: 다시 친 박이 지금 번호의 몇 번째 박 뒤인지
+ const lastPass=!S.rep||seqNext(S.sel)===null,end=L-(S.rep&&!lastPass?S.meter:0)+S.seqGap,at=seqBeat-n; // at: 다시 친 박이 지금 번호의 몇 번째 박 뒤인지
  lastRestart=first;
- if(at>=end-2*S.meter&&at<end){nextNo();if(!seqOn)return;setSeqPos(n);restartMsg='새 번호로 맞췄어요'}
- else if(at>=0&&at<=4*S.meter&&at>0){setSeqPos(n);restartMsg='1마디 위치를 다시 맞췄어요'}
+ const long=S.sel>31;
+ if(!long&&at>=end-2*S.meter&&at<end){nextNo();if(!seqOn)return;setSeqPos(n);restartMsg='새 번호로 맞췄어요'}
+ else if(at>0&&at<=(long?1:4)*S.meter){setSeqPos(n);restartMsg='1마디 위치를 다시 맞췄어요'}
  else return;
  $('lmsg').textContent=restartMsg}
 let restartMsg='';
@@ -614,7 +617,7 @@ async function start(o){endFree();
  sinceRamp=0;visQ=[];lastLit=-1;nextT=ac.currentTime+0.08;
  if(o){tick=o.beat;bars=Math.floor(o.beat/per());nextT=Math.max(o.at,ac.currentTime+0.03)}
  clearTimeout(stopAt);seqOn=S.seq;seqBeat=0;beatLog=[];seqOns=[];lastRestart=-1e9;seqTrim=false;waitTrim=false;seqDone=[];repPass=0;repBase=S.bpm;repK=0; // 반복 연습은 지금 BPM에서 시작
- if(seqOn){if(S.sel<S.seqFrom||S.sel>S.seqTo)S.sel=S.seqFrom;S.meter=defMeter(S.sel);renderTop();renderLower()}
+ if(seqOn){if(S.sel<S.seqFrom||S.sel>S.seqTo)S.sel=S.seqFrom;if(S.rep&&!SEQ.includes(S.sel))S.sel=seqNext(S.sel)??1;S.meter=defMeter(S.sel);renderTop();renderLower()}
  if(o)seqBeat=o.beat;
  sess={id:newId(),start:o?o.t0:Date.now(),startBpm:S.bpm,max:S.bpm,ramp:S.ramp,seq:seqOn,from:S.sel};metroTake=newMetroTake();if(o){metroTake.b0=0;metroTake.t0=metroTake.at=o.t0}takeSave(metroTake);
  $('save').classList.remove('show');
@@ -700,7 +703,7 @@ function seg(id,opts,key){
   saveLocal();renderTop()}}
 function showBpm(){$('bpmBig').textContent=S.bpm;$('bpm').value=S.bpm;$('mBpm').textContent=S.bpm}
 function setBpm(v){const ob=S.bpm;S.bpm=clamp(Math.round(+v||90),30,240);if(running&&S.bpm!==ob)tempoChg=Math.sign(S.bpm-ob);showBpm();if(!running)seqInfo();if(sess)sess.max=Math.max(sess.max,S.bpm);saveLocal();showRamp()}
-function repApply(){S.seq=!!S.rep;S.seqGap=0;if(S.rep){S.seqFrom=1;S.seqTo=31}} // 지금 번호부터 이어서, 길이를 아는 마지막 31번까지
+function repApply(){S.seq=!!S.rep;S.seqGap=0;if(S.rep){S.seqFrom=1;S.seqTo=42}} // 지금 번호부터 이어서, 길이를 아는 마지막 31번까지
 function repUI(){$('rep').checked=!!S.rep;$('repStep').value=S.repStep;$('repStart').value=S.repStart;$('repTarget').value=S.repTarget??DEF.repTarget;$('repN').value=S.repN??DEF.repN;
  [...$('repSeg').children].forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.g===S.repGroup)))}
 function showRamp(){
@@ -733,7 +736,7 @@ let shownScore=0;
 // 악보에 보여 줄 번호: 「다음 번호 악보」를 켜면 지금 연습하는 번호 + 1(연습 번호는 그대로)
 // 「다음 번호 악보」: 치는 중이면 지금 번호의 하행 첫 3마디를 지날 때까지는 지금 번호를, 그 뒤엔 다음 번호를 보여 줌
 function curBar(){if(running&&seqOn)return seqBeat/S.meter;if(running&&metroTake)return metroTake.bars();if(free&&free.confirmed)return free.bars();return null}
-function scoreNo(){if(!S.scoreNext)return S.sel;if(running&&seqOn&&S.rep&&!repLast())return S.sel;const b=curBar(),L=runLen();if(b!=null&&L&&b<Math.floor(L/2)+3)return S.sel;return Math.min(60,S.sel+1)}
+function scoreNo(){if(!S.scoreNext)return S.sel;const nx=Math.min(60,S.rep?(seqNext(S.sel)??S.sel):S.sel+1);if(running&&seqOn&&S.rep&&!repLast())return S.sel;const b=curBar(),L=runLen();if(b!=null&&L&&b<(S.sel<=31?Math.floor(L/2)+3:L-4))return S.sel;return nx}
 setInterval(()=>{if(S.scoreOpen&&S.scoreNext)renderScore()},700);
 const preloaded=new Set();
 // 다음 번호 미리 보기: 상행·하행 첫 마디만 크게(1~20번은 악보 원본에서 다시 그림, 21번부터는 스캔의 첫 줄)
@@ -908,7 +911,7 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
 // 새 버전이 올라오면, 치고 있지 않을 때 저절로 새로고침(예전 버전이 남아 기록을 어지럽히지 않게)
-const APPV='2026-12-24-15h50';
+const APPV='2026-12-24-16h00';
 async function checkVersion(){if(window.claude||location.protocol!=='https:')return;
  try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(!m||m[1]===APPV)return;
