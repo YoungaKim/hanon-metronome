@@ -315,7 +315,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
     </div>
     <div class="go">
      <button id="play">시작</button>
-     <button id="tap">탭 템포</button>
+     <button id="tap" hidden>탭 템포</button>
      <button id="listenBtn" aria-pressed="false">듣기 꺼짐</button>
      <button id="recBtn" aria-pressed="false" aria-label="녹음">● 녹음</button>
     </div>
@@ -589,13 +589,11 @@ function nextNo(){
  setTimeout(()=>{if(running){renderTop();renderLower()}},Math.max(0,(nextT-ac.currentTime)*1000))}
 // 이어 치기 중 1박 넘게 끊겼다가 다시 치기 시작하면, 번호가 끝날 무렵이면 거기를 새 번호 1마디로 맞춤
 // 끝나기 2마디 전부터: 번호를 넘기고(템포도 올림) 맞춤 · 이미 넘긴 뒤 4마디 안: 1마디 위치만 다시 맞춤(템포는 그대로)
-let beatLog=[],seqOns=[],lastRestart=-1e9;
+let beatLog=[],seqOns=[],lastRestart=-1e9,seqTrim=false,waitTrim=false;
 function heardInSeq(t){
  if(!running||!seqOn||waitPlay)return;const beat=60/S.bpm,isClick=x=>beatLog.some(bt=>x>bt-0.02&&x<bt+0.08);
- seqOns.push(t);seqOns=seqOns.filter(x=>x>t-6*beat);
- const win=seqOns.filter(x=>x>t-beat*1.2);if(win.length<3||win.filter(x=>!isClick(x)).length<2)return;
- const first=win[0];if(first<lastRestart+beat*4)return;
- const prev=seqOns.filter(x=>x<first-0.01&&!isClick(x)).pop();if(prev!==undefined&&first-prev<=beat*1.25)return;
+ seqOns.push(t);{const n0=seqOns.length;seqOns=seqOns.filter(x=>x>t-beat*(S.meter*2+2));if(seqOns.length<n0)seqTrim=true}
+ const first=afterGap(seqOns.filter(x=>!isClick(x)),beat,seqTrim);if(first===null||first<lastRestart+beat*4)return;
  let bt=null,bd=1e9;beatLog.forEach(x=>{const d=Math.abs(x-first);if(d<bd){bd=d;bt=x}});if(bt===null||bd>beat*0.5)return;
  const n=beatLog.filter(x=>x>=bt-0.005).length,L=runBeats();if(!L)return;
  const lastPass=!S.rep||S.sel>=S.seqTo,end=L-(S.rep&&!lastPass?S.meter:0)+S.seqGap,at=seqBeat-n; // at: 다시 친 박이 지금 번호의 몇 번째 박 뒤인지
@@ -607,14 +605,17 @@ function heardInSeq(t){
 let restartMsg='';
 function setSeqPos(n){seqBeat=n;tick=n;bars=(metroTake?metroTake.b0:bars)+Math.floor(n/per());if(metroTake)metroTake.t0=Date.now()-n*60/S.bpm*1000}
 // 예비 박 동안 들린 음: 한 박 안에 음이 3개 이상 몰리면(16분음표) 연주 시작으로 봄. 클릭 소리는 박마다 하나라 걸러져요
+// 1박 넘게 끊긴 뒤 다시 들린 첫 음. 그 뒤로 한 마디쯤(박 위 음은 클릭과 겹쳐 빠지니 박당 3개 기준, 75%) 이어서 들렸을 때만 돌려줌
+function afterGap(on,beat,trimmed){if(!on.length)return null;let i=on.length-1;while(i>0&&on[i]-on[i-1]<=beat*1.25)i--;if(i===0&&trimmed)return null; // 창 앞쪽이 잘렸으면 끊김이 아님
+ const need=Math.ceil(S.meter*3*0.75);return on.length-i>=need?on[i]:null}
 function heardWhileWaiting(t){
  if(!waitPlay||!running)return;const beat=60/S.bpm;if(waitBeats.some(bt=>t>bt-0.02&&t<bt+0.08))return; // 메트로놈 클릭 소리가 마이크에 들어온 것
- waitOn.push(t);waitOn=waitOn.filter(x=>x>t-beat*1.2);
- if(waitOn.length<3)return;const first=waitOn[0];
+ waitOn.push(t);{const n0=waitOn.length;waitOn=waitOn.filter(x=>x>t-beat*(S.meter*2+2));if(waitOn.length<n0)waitTrim=true}
+ const first=afterGap(waitOn,beat,waitTrim);if(first===null)return; // 한 마디쯤 이어서 들려야 시작으로 봄. 셈은 그 첫 음부터
  let bi=-1,bd=1e9;waitBeats.forEach((bt,k)=>{const d=Math.abs(bt-first);if(d<bd){bd=d;bi=k}});
  if(bi<0||bd>beat*0.5)return;
  const n=waitBeats.length-bi; // 첫 음 박부터 지금까지 이미 잡아 둔 박 수
- const bt=waitBeats[bi];waitPlay=false;lastRestart=first;tick=n;bars=Math.floor(n/per());seqBeat=n;waitBeats=[];waitOn=[];
+ const bt=waitBeats[bi];waitPlay=false;lastRestart=first;seqOns=waitOn.slice();seqTrim=waitTrim;tick=n;bars=Math.floor(n/per());seqBeat=n;waitBeats=[];waitOn=[];
  if(metroTake){metroTake.b0=0;metroTake.t0=Date.now()-Math.max(0,ac.currentTime-bt)*1000}}
 function onBar(){if(waitPlay)return;bars++;
  if(S.ramp&&!(mic&&S.autoT)&&S.bpm<S.rampTarget){sinceRamp++;
@@ -634,7 +635,7 @@ async function start(o){endFree();
  waitPlay=!!mic&&!o;waitBeats=[];waitOn=[]; /* 듣는 중이면 실제로 치기 시작한 박부터 1마디로 셈 */
  sinceRamp=0;visQ=[];lastLit=-1;nextT=ac.currentTime+0.08;
  if(o){tick=o.beat;bars=Math.floor(o.beat/per());nextT=Math.max(o.at,ac.currentTime+0.03)}
- clearTimeout(stopAt);seqOn=S.seq;seqBeat=0;beatLog=[];seqOns=[];lastRestart=-1e9;seqDone=[];repPass=0;repBase=S.bpm;repK=0; // 반복 연습은 지금 BPM에서 시작
+ clearTimeout(stopAt);seqOn=S.seq;seqBeat=0;beatLog=[];seqOns=[];lastRestart=-1e9;seqTrim=false;waitTrim=false;seqDone=[];repPass=0;repBase=S.bpm;repK=0; // 반복 연습은 지금 BPM에서 시작
  if(seqOn){if(S.sel<S.seqFrom||S.sel>S.seqTo)S.sel=S.seqFrom;S.meter=defMeter(S.sel);renderTop();renderLower()}
  if(o)seqBeat=o.beat;
  sess={id:newId(),start:o?o.t0:Date.now(),startBpm:S.bpm,max:S.bpm,ramp:S.ramp,seq:seqOn,from:S.sel};metroTake=newMetroTake();if(o){metroTake.b0=0;metroTake.t0=metroTake.at=o.t0}takeSave(metroTake);
@@ -929,7 +930,7 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
 // 새 버전이 올라오면, 치고 있지 않을 때 저절로 새로고침(예전 버전이 남아 기록을 어지럽히지 않게)
-const APPV='2026-12-24-13h35';
+const APPV='2026-12-24-13h55';
 async function checkVersion(){if(window.claude||location.protocol!=='https:')return;
  try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(!m||m[1]===APPV)return;
