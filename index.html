@@ -45,14 +45,9 @@ h1{font:800 clamp(26px,4vw,40px)/1.05 Archivo,"Noto Sans KR",sans-serif;margin:0
 /* keys strip */
 .felt{height:8px;background:var(--felt);border-radius:4px 4px 0 0;margin-top:18px}
 #keys.pre{opacity:.55}
-#keys{display:grid;gap:4px;height:clamp(70px,9vw,110px);background:#000;padding:4px;border-radius:0 0 10px 10px}
-.k{background:var(--keyoff);border-radius:0 0 7px 7px;position:relative;transition:background .05s}
-.k.beat{background:#fffdf6}
-.k.bar::after{content:"";position:absolute;left:50%;bottom:12px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--felt)}
-.k.beat:not(.bar)::after{content:"";position:absolute;left:50%;bottom:12px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:#8b867b}
-.k.lit{background:var(--felt2)}
-.k.lit.beat{background:var(--felt)}
-.k.lit::after{background:#fff!important}
+#keys{display:grid;gap:6px;height:clamp(40px,5vw,60px)} /* 박 표시: 단순한 네모, 지금 박만 색이 바뀜 */
+.k{background:#2a2a2d;border-radius:6px;transition:background .05s}
+.k.lit{background:var(--felt)}
 .meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;color:var(--ivmute);font-size:15px}
 .meta b{color:var(--ivory)}
 
@@ -212,7 +207,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
  .rb{min-width:40px;height:38px;padding:0 8px;font-size:15px;border-radius:10px}
  #bpm{margin:2px 0 0;height:26px}
  .felt{height:5px;margin-top:2px}
- #keys{height:36px;padding:3px;gap:3px}
+ #keys{height:28px;gap:4px}
  .go{margin-top:8px;gap:8px}
  #play,#tap,#listenBtn,#recBtn{height:48px}
  #recBtn{display:block;padding:0 10px;font-size:15px}
@@ -932,7 +927,7 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
 // 새 버전이 올라오면, 치고 있지 않을 때 저절로 새로고침(예전 버전이 남아 기록을 어지럽히지 않게)
-const APPV='2026-12-24-14h15';
+const APPV='2026-12-24-14h25';
 async function checkVersion(){if(window.claude||location.protocol!=='https:')return;
  try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(!m||m[1]===APPV)return;
