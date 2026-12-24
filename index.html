@@ -60,6 +60,11 @@ h1{font:800 clamp(26px,4vw,40px)/1.05 Archivo,"Noto Sans KR",sans-serif;margin:0
 ul.log .rc{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 ul.log .rc button,#recList button{height:34px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px}
 #allView{position:fixed;inset:0;z-index:50;background:var(--bg);color:var(--ink);overflow:auto;padding-bottom:40px}#allView h3{margin:22px 0 4px;font-size:18px}
+#allView .wrap{padding:0 max(20px,env(safe-area-inset-left,0px)) 0 max(20px,env(safe-area-inset-right,0px))}
+/* 추천 템포가 그때 친 템포보다 낮은 줄: 차분한 황토색 표시 */
+ul.log li.slow{border-left:3px solid #c9a66b;padding-left:10px;background:rgba(201,166,107,.08)}
+ul.log li .slowtag{color:#9a7a3f;font-weight:700}
+#allBack,#allBtn{color:var(--ink)!important}
 #recBox{margin:14px 0 4px}#recBox[hidden]{display:none}
 #listenBtn{flex:0 0 auto;height:60px;padding:0 16px;border-radius:14px;border:1px solid #3a3a3d;background:var(--lac2);color:var(--ivmute);font-weight:700}
 #listenBtn.blocked{color:#ffd27a;border-color:#ffd27a}
@@ -783,10 +788,10 @@ function renderScore(){
   pp.innerHTML='<div class="none">하농 '+n+'번 악보는 아직 준비 중이에요.<br><a href="https://imslp.org/wiki/The_Virtuoso_Pianist_(Hanon,_Charles-Louis)">IMSLP에서 보기</a> (퍼블릭 도메인 판본)</div>';
   $('sCredit').textContent=''}}
 function miniTxt(){$('mLive').textContent=$('live').textContent;$('mBpm').textContent=S.bpm;$('mTxt').textContent='BPM · 하농 '+S.sel+'번'+(running?' · '+$('barNo').textContent:'');$('mPlay').textContent=running?'정지':'시작';$('mPlay').classList.toggle('on',running)}
-function logRow(s){const d=new Date(s.at);
+function logRow(s){const d=new Date(s.at),slow=s.next!=null&&+s.next<+s.endBpm;
   const st=s.stage==='final'?'최종':s.stage==='mid'?(s.partial?'치는 중':'16마디'):s.stage==='start'?(s.partial?'치는 중':'짧게 침'):'';
-  const ex=[s.score!=null?'고르기 '+esc(s.score)+'점':(s.stage==='final'||s.stage==='mid')?'점수 없음(마이크에 음이 거의 안 들림)':'',s.jitterMs!=null?'흔들림 '+esc(s.jitterMs)+'ms':'',s.next!=null?'추천 '+esc(s.next):''].filter(Boolean).join(' · ');
-  return `<li><span class="t">하농 ${esc(s.no)}${s.to&&s.to!==s.no?'~'+esc(s.to):''}번 <span style="font-weight:500;font-size:14px;color:var(--mute)">${st}</span></span><span class="r">${esc(s.startBpm===s.endBpm?s.endBpm:s.startBpm+'→'+s.endBpm)}<small>${mmss(+s.secs||0)}</small></span><span class="s">${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}${ex?' · '+ex:''}</span>${recBtns(s)}</li>`}
+  const ex=[s.score!=null?'고르기 '+esc(s.score)+'점':(s.stage==='final'||s.stage==='mid')?'점수 없음(마이크에 음이 거의 안 들림)':'',s.jitterMs!=null?'흔들림 '+esc(s.jitterMs)+'ms':'',s.next!=null?(slow?'<span class="slowtag">추천 '+esc(s.next)+' (지금보다 느리게)</span>':'추천 '+esc(s.next)):''].filter(Boolean).join(' · ');
+  return `<li${slow?' class="slow"':''}><span class="t">하농 ${esc(s.no)}${s.to&&s.to!==s.no?'~'+esc(s.to):''}번 <span style="font-weight:500;font-size:14px;color:var(--mute)">${st}</span></span><span class="r">${esc(s.startBpm===s.endBpm?s.endBpm:s.startBpm+'→'+s.endBpm)}<small>${mmss(+s.secs||0)}</small></span><span class="s">${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}${ex?' · '+ex:''}</span>${recBtns(s)}</li>`}
 // 전체 기록 화면(#all): 날짜별로 모든 연습
 function showAll(){const on=location.hash==='#all';$('allView').hidden=!on;document.body.style.overflow=on?'hidden':'';if(!on)return;
  const by={};sessions.forEach(x=>{const k=dayKey(x.at);(by[k]=by[k]||[]).push(x)});
@@ -927,7 +932,7 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
 // 새 버전이 올라오면, 치고 있지 않을 때 저절로 새로고침(예전 버전이 남아 기록을 어지럽히지 않게)
-const APPV='2026-12-24-14h25';
+const APPV='2026-12-24-14h45';
 async function checkVersion(){if(window.claude||location.protocol!=='https:')return;
  try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(!m||m[1]===APPV)return;
