@@ -73,7 +73,7 @@ ul.log .rc button,#recList button{height:34px;padding:0 10px;border-radius:9px;b
 #tap{flex:0 0 auto;height:60px;padding:0 22px;border-radius:14px;border:1px solid #3a3a3d;background:var(--lac2);color:var(--ivory);font-weight:700}
 
 /* settings column */
-.panel{background:var(--lac2);border-radius:16px;padding:16px;display:grid;gap:14px}
+.panel{display:grid;gap:14px} /* 상자·선 없이 */
 .row{display:grid;gap:6px}
 .lab{font-size:14px;color:var(--ivmute)}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
@@ -83,7 +83,7 @@ ul.log .rc button,#recList button{height:34px;padding:0 10px;border-radius:9px;b
 .sw{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
 .sw input{width:22px;height:22px;accent-color:var(--felt)}
 #vol{flex:1;accent-color:var(--felt);height:32px}
-.ramp{border-top:1px solid #333336;padding-top:12px;display:grid;gap:8px}
+.ramp{display:grid;gap:8px}
 .ramp .row{display:flex;align-items:center;gap:10px}
 .ramp h2{font:700 18px/1.2 Archivo,"Noto Sans KR",sans-serif;margin:0;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -222,8 +222,8 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
  #tap,#listenBtn{padding:0 12px;font-size:15px}
  #play{font-size:18px}
  .hero{gap:10px}
- .panel{padding:8px 12px;gap:6px}
- .ramp{padding-top:6px;gap:5px}
+ .panel{gap:6px}
+ .ramp{gap:5px}
  .ramp h2{font-size:16px}
  .sw{min-height:34px}
  .trio{gap:6px}
@@ -288,7 +288,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
      <div class="trio">
       <label hidden>시작 BPM<input type="number" id="repStart" min="30" max="240" inputmode="numeric"></label>
       <label>반복 횟수<input type="number" id="repN" min="1" max="20" inputmode="numeric"></label>
-      <label>한 번 칠 때마다 올릴 BPM<input type="number" id="repStep" min="0" max="40" inputmode="numeric"></label>
+      <label>번호마다 올릴 BPM<input type="number" id="repStep" min="0" max="40" inputmode="numeric"></label>
       <label hidden>목표 BPM<input type="number" id="repTarget" min="30" max="240" inputmode="numeric"></label>
      </div>
     </div>
@@ -932,7 +932,7 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
 // 새 버전이 올라오면, 치고 있지 않을 때 저절로 새로고침(예전 버전이 남아 기록을 어지럽히지 않게)
-const APPV='2026-12-24-14h05';
+const APPV='2026-12-24-14h15';
 async function checkVersion(){if(window.claude||location.protocol!=='https:')return;
  try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(!m||m[1]===APPV)return;
