@@ -71,6 +71,7 @@ $$;
 revoke execute on function public.hanon_space(text) from public, anon, authenticated;
 
 -- hanon_push: data.purged=true로 지운 기록은 기기에 남은 사본이 다시 올라와도 덮어쓰지 않음
+--             data.rev가 더 낮은 예전 기록은 rev가 높은 기록을 덮어쓰지 못함
 create or replace function public.hanon_push(code text, docs jsonb)
 returns timestamptz
 language plpgsql security definer set search_path = '' as $$
@@ -87,7 +88,8 @@ begin
   from jsonb_array_elements(docs) x
   on conflict (space, kind, id) do update
     set data = excluded.data, deleted = excluded.deleted, updated_at = now()
-    where not coalesce((public.hanon_docs.data->>'purged')::boolean, false);
+    where not coalesce((public.hanon_docs.data->>'purged')::boolean, false)
+      and coalesce((public.hanon_docs.data->>'rev')::int, 0) <= coalesce((excluded.data->>'rev')::int, 0);
   return now();
 end $$;
 revoke execute on function public.hanon_push(text, jsonb) from public;
