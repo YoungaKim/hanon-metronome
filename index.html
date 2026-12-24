@@ -299,7 +299,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
      <div id="rampBar" hidden><div id="rampFill"></div></div>
      <div id="rampTxt" hidden>지금 템포에서 시작해 목표에 닿으면 그 템포를 유지해요.</div>
     </div>
-    <div class="ramp">
+    <div class="ramp" id="autoBox" hidden><!-- 자동 템포는 사용자 요청으로 숨김(코드는 남겨 둠) -->
      <h2>자동 템포 <label class="sw" style="font:500 15px 'Noto Sans KR',sans-serif"><input type="checkbox" id="autoT"> 켜기</label></h2>
      <div class="trio">
       <label>마디마다<input type="number" id="autoEvery" min="1" max="400" inputmode="numeric"></label>
@@ -534,12 +534,15 @@ function ensureAudio(){
  setVolGain()}
 const volGain=v=>2.5*v*v; // 귀로 듣는 크기에 맞춘 곡선, 휴대폰 스피커용으로 최대치를 키우고 리미터로 찢어짐 방지
 function setVolGain(){if(master)master.gain.setTargetAtTime(volGain(S.vol),ac.currentTime,0.01)}
+// 나무 메트로놈 같은 소리: 짧은 '톡'(걸러낸 잡음) + 낮은 나무 울림(빠르게 사라지는 낮은 음)
+let noiseBuf=null;
 function click(t,lv){
- const o=ac.createOscillator(),g=ac.createGain();
- o.type=lv===0?'sine':'triangle';o.frequency.value=[1000,1500,2100][lv];
- const pk=[0.28,0.6,1][lv],len=lv===2?0.07:0.045;
- g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(pk,t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+len);
- o.connect(g);g.connect(master);o.start(t);o.stop(t+len+0.02)}
+ if(!noiseBuf){noiseBuf=ac.createBuffer(1,Math.round(ac.sampleRate*0.03),ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(ac.sampleRate*0.004))}
+ const k=[0.45,0.8,1][lv]??0.8;
+ const n=ac.createBufferSource(),bp=ac.createBiquadFilter(),ng=ac.createGain();n.buffer=noiseBuf;bp.type='bandpass';bp.frequency.value=1800;bp.Q.value=1.2;ng.gain.value=0.9*k;
+ n.connect(bp);bp.connect(ng);ng.connect(master);n.start(t);
+ [[440,0.55,0.07],[880*1.47,0.14,0.035]].forEach(([f,a,d])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(f*1.12,t);o.frequency.exponentialRampToValueAtTime(f,t+0.012);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(a*k,t+0.0015);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+0.02)})}
 // 속도가 바뀐 뒤 첫 박: 빨라지면 높은 종, 느려지면 낮은 종(부드러운 종소리 배음)
 let tempoChg=0,bellTimes=[];
 function bell(t,up){const f0=up?1318.5:659.3; // E6 / E5
@@ -898,7 +901,7 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
 // 새 버전이 올라오면, 치고 있지 않을 때 저절로 새로고침(예전 버전이 남아 기록을 어지럽히지 않게)
-const APPV='2026-12-23-14h30';
+const APPV='2026-12-24-11h30';
 async function checkVersion(){if(window.claude||location.protocol!=='https:')return;
  try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(!m||m[1]===APPV)return;
@@ -1114,9 +1117,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running&&
 addEventListener('claude:export',e=>e.detail.setRows('#log',sessions.map(s=>({'날짜':new Date(s.at).toLocaleString('ko-KR'),'번호':'하농 '+s.no+'번','시작 BPM':String(s.startBpm),'도달 BPM':String(s.endBpm),'시간':mmss(+s.secs||0),'상태':s.clean?'깔끔':'연습 중'}))));
 
 /* ---------- boot ---------- */
-loadLocal();S.accent='bar';S.subSound=true;S.meter=defMeter(S.sel);S.sub=1;if(!S.def90){S.bpm=90;S.def90=true;saveLocal()}S.vol=1;S.strict=75;recInit(); /* 음량은 기기에서 조절: 항상 최대 */S.perRun=false;S.ramp=false;repApply(); /* 점진 증속은 사용자 요청으로 뺌 */if(window.claude)S.autoT=false;
-const boot=d=>{if(d&&d.S)Object.assign(S,d.S);S.vol=1;S.strict=75;S.sub=1;S.ramp=false;repApply();if(window.claude)S.autoT=false;renderTop();renderLower();initDb();sbInit();listenUI();
- if(!window.claude)micToggle().then(()=>{if(mic&&S.autoT)$('autoT').checked=true;listenUI()})};
+loadLocal();S.accent='bar';S.subSound=true;S.meter=defMeter(S.sel);S.sub=1;if(!S.def90){S.bpm=90;S.def90=true;saveLocal()}S.vol=1;S.strict=75;recInit(); /* 음량은 기기에서 조절: 항상 최대 */S.perRun=false;S.ramp=false;repApply(); /* 점진 증속은 사용자 요청으로 뺌 */S.autoT=false; /* 자동 템포도 사용자 요청으로 뺌 */
+const boot=d=>{if(d&&d.S)Object.assign(S,d.S);S.vol=1;S.strict=75;S.sub=1;S.ramp=false;repApply();S.autoT=false;renderTop();renderLower();initDb();sbInit();listenUI();
+ if(!window.claude)micToggle().then(()=>{listenUI()})};
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({S}));
 hot?.ready?hot.ready(boot):boot(hot?.data??{});
