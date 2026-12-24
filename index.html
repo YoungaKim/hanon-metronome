@@ -194,6 +194,8 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
 #mini{position:fixed;left:0;right:0;top:0;z-index:8;background:var(--lac);color:var(--ivory);display:none;align-items:center;gap:12px;padding:8px max(16px,env(safe-area-inset-left,0px));padding-top:max(8px,env(safe-area-inset-top,0px));box-shadow:0 2px 10px rgba(0,0,0,.3)}
 #mini.show{display:flex}
 #mini b{font:800 26px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
+#mini .mcol{flex:1;display:flex;flex-direction:column;min-width:0;gap:2px}
+#mini #mLive{font-size:13px;color:var(--ivory)}
 #mini span{font-size:14px;color:var(--ivmute);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mini button{height:44px;min-width:80px;border:0;border-radius:10px;background:var(--felt);color:#fff;font-weight:800}
 #mini button.on{background:var(--ivory);color:var(--lac)}
@@ -325,9 +327,9 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
  </div>
 </section>
 
-<div id="mini" aria-hidden="true"><b id="mBpm">90</b><span id="mTxt"></span><button id="mPlay">시작</button></div>
+<div id="mini" aria-hidden="true"><b id="mBpm">90</b><span class="mcol"><span id="mTxt"></span><span id="mLive"></span></span><button id="mPlay">시작</button></div>
 
-<section id="listen" class="band">
+<section id="listen" class="band" hidden><!-- 결과 칸은 위 한 줄(#live)과 같아서 숨김 -->
  <div class="wrap lg" style="grid-template-columns:minmax(0,1fr)">
   <div hidden>
    <h2>연주 듣기 · 자동 템포</h2>
@@ -785,7 +787,7 @@ function renderScore(){
    $('sCredit').textContent='악보: G. Schirmer 1900년판 스캔(퍼블릭 도메인).';return}
   pp.innerHTML='<div class="none">하농 '+n+'번 악보는 아직 준비 중이에요.<br><a href="https://imslp.org/wiki/The_Virtuoso_Pianist_(Hanon,_Charles-Louis)">IMSLP에서 보기</a> (퍼블릭 도메인 판본)</div>';
   $('sCredit').textContent=''}}
-function miniTxt(){$('mBpm').textContent=S.bpm;$('mTxt').textContent='BPM · 하농 '+S.sel+'번'+(running?' · '+$('barNo').textContent:'')+(lres&&lres.src==='mic'?' · 연주 '+lres.bpm+' · '+lres.score+'점':'');$('mPlay').textContent=running?'정지':'시작';$('mPlay').classList.toggle('on',running)}
+function miniTxt(){$('mLive').textContent=$('live').textContent;$('mBpm').textContent=S.bpm;$('mTxt').textContent='BPM · 하농 '+S.sel+'번'+(running?' · '+$('barNo').textContent:'');$('mPlay').textContent=running?'정지':'시작';$('mPlay').classList.toggle('on',running)}
 function logRow(s){const d=new Date(s.at);
   const st=s.stage==='final'?'최종':s.stage==='mid'?(s.partial?'치는 중':'16마디'):s.stage==='start'?(s.partial?'치는 중':'짧게 침'):'';
   const ex=[s.score!=null?'고르기 '+esc(s.score)+'점':(s.stage==='final'||s.stage==='mid')?'점수 없음(마이크에 음이 거의 안 들림)':'',s.jitterMs!=null?'흔들림 '+esc(s.jitterMs)+'ms':'',s.next!=null?'추천 '+esc(s.next):''].filter(Boolean).join(' · ');
@@ -919,7 +921,7 @@ let lres=null;
 function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:null;
  $('lApply').disabled=$('lSave').disabled=!r;
  if(!r)return;
- $('vT').textContent=r.bpm;$('vS').textContent=r.score;$('vJ').textContent=r.jit+'ms';$('vN').textContent=r.next;
+ $('vT').textContent=r.bpm;$('vS').textContent=r.score;$('vJ').textContent=r.jit+'ms';$('vN').textContent=r.next;$('mLive').textContent=$('live').textContent;
  $('lTempo').textContent=r.bpm;$('lScore').textContent=r.score;$('lJit').textContent=r.jit+'ms';
  $('lNext').textContent=r.next;
  $('lbars').innerHTML=r.segs.slice(-28).map(s=>s<0?'<i style="height:6%"></i>':`<i class="${s>=S.strict?'g':s<S.strict-15?'b':''}" style="height:${clamp(s,6,100)}%"></i>`).join('');
@@ -930,7 +932,7 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
 // 새 버전이 올라오면, 치고 있지 않을 때 저절로 새로고침(예전 버전이 남아 기록을 어지럽히지 않게)
-const APPV='2026-12-24-13h55';
+const APPV='2026-12-24-14h05';
 async function checkVersion(){if(window.claude||location.protocol!=='https:')return;
  try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(!m||m[1]===APPV)return;
