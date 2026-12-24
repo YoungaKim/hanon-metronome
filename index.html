@@ -259,7 +259,7 @@ ul.log .r small{display:block;font:500 13px "Noto Sans KR",sans-serif;color:var(
     <input type="range" id="bpm" min="30" max="240" value="90" aria-label="BPM">
     <div class="felt" hidden></div>
     <div id="keys" aria-hidden="true"></div>
-    <div id="live" aria-live="off">연주 <b id="vT">-</b> · 고르기 <b id="vS">-</b> · 흔들림 <b id="vJ">-</b> · 추천 <b id="vN">-</b></div>
+    <div id="live" aria-live="off">연주 <b id="vT">-</b> · 고르기 <b id="vS">-</b> · 흔들림 <b id="vJ">-</b><span hidden> · 추천 <b id="vN">-</b></span></div>
     <div class="meta" hidden>
      <span>마디 <b id="barNo" class="num">0</b></span>
      <span>연습 시간 <b id="elapsed" class="num">0:00</b></span>
@@ -787,10 +787,10 @@ function renderScore(){
    $('sCredit').textContent='악보: G. Schirmer 1900년판 스캔(퍼블릭 도메인).';return}
   pp.innerHTML='<div class="none">하농 '+n+'번 악보는 아직 준비 중이에요.<br><a href="https://imslp.org/wiki/The_Virtuoso_Pianist_(Hanon,_Charles-Louis)">IMSLP에서 보기</a> (퍼블릭 도메인 판본)</div>';
   $('sCredit').textContent=''}}
-function miniTxt(){$('mLive').textContent=$('live').textContent;$('mBpm').textContent=S.bpm;$('mTxt').textContent='BPM · 하농 '+S.sel+'번'+(running?' · '+$('barNo').textContent:'');$('mPlay').textContent=running?'정지':'시작';$('mPlay').classList.toggle('on',running)}
+function miniTxt(){$('mLive').textContent='연주 '+$('vT').textContent+' · 고르기 '+$('vS').textContent+' · 흔들림 '+$('vJ').textContent;$('mBpm').textContent=S.bpm;$('mTxt').textContent='BPM · 하농 '+S.sel+'번'+(running?' · '+$('barNo').textContent:'');$('mPlay').textContent=running?'정지':'시작';$('mPlay').classList.toggle('on',running)}
 function logRow(s){const d=new Date(s.at),slow=s.next!=null&&+s.next<+s.endBpm;
   const st=s.stage==='final'?'최종':s.stage==='mid'?(s.partial?'치는 중':'16마디'):s.stage==='start'?(s.partial?'치는 중':'짧게 침'):'';
-  const ex=[s.score!=null?'고르기 '+esc(s.score)+'점':(s.stage==='final'||s.stage==='mid')?'점수 없음(마이크에 음이 거의 안 들림)':'',s.jitterMs!=null?'흔들림 '+esc(s.jitterMs)+'ms':'',s.next!=null?(slow?'<span class="slowtag">추천 '+esc(s.next)+' (지금보다 느리게)</span>':'추천 '+esc(s.next)):''].filter(Boolean).join(' · ');
+  const ex=[s.score!=null?'고르기 '+esc(s.score)+'점':(s.stage==='final'||s.stage==='mid')?'점수 없음(마이크에 음이 거의 안 들림)':'',s.jitterMs!=null?'흔들림 '+esc(s.jitterMs)+'ms':'',slow?'<span class="slowtag">연습 더 필요</span>':''].filter(Boolean).join(' · '); // 추천 BPM은 사용자 요청으로 안 보임(안에서 연습 덜 된 줄 판단에만 씀)
   return `<li${slow?' class="slow"':''}><span class="t">하농 ${esc(s.no)}${s.to&&s.to!==s.no?'~'+esc(s.to):''}번 <span style="font-weight:500;font-size:14px;color:var(--mute)">${st}</span></span><span class="r">${esc(s.startBpm===s.endBpm?s.endBpm:s.startBpm+'→'+s.endBpm)}<small>${mmss(+s.secs||0)}</small></span><span class="s">${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}${ex?' · '+ex:''}</span>${recBtns(s)}</li>`}
 // 전체 기록 화면(#all): 날짜별로 모든 연습
 function showAll(){const on=location.hash==='#all';$('allView').hidden=!on;document.body.style.overflow=on?'hidden':'';if(!on)return;
@@ -921,7 +921,7 @@ let lres=null;
 function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:null;
  $('lApply').disabled=$('lSave').disabled=!r;
  if(!r)return;
- $('vT').textContent=r.bpm;$('vS').textContent=r.score;$('vJ').textContent=r.jit+'ms';$('vN').textContent=r.next;$('mLive').textContent=$('live').textContent;
+ $('vT').textContent=r.bpm;$('vS').textContent=r.score;$('vJ').textContent=r.jit+'ms';$('vN').textContent=r.next;$('mLive').textContent='연주 '+$('vT').textContent+' · 고르기 '+$('vS').textContent+' · 흔들림 '+$('vJ').textContent;
  $('lTempo').textContent=r.bpm;$('lScore').textContent=r.score;$('lJit').textContent=r.jit+'ms';
  $('lNext').textContent=r.next;
  $('lbars').innerHTML=r.segs.slice(-28).map(s=>s<0?'<i style="height:6%"></i>':`<i class="${s>=S.strict?'g':s<S.strict-15?'b':''}" style="height:${clamp(s,6,100)}%"></i>`).join('');
@@ -932,7 +932,7 @@ function showRes(r,src){if(r)r.next=nextBpm(r.bpm,r.score);lres=r?{...r,src}:nul
  const b=document.createElement('b');b.textContent=r.next>r.bpm?r.next+' BPM으로 올려 보세요.':r.next<r.bpm?r.next+' BPM으로 내려 보세요.':r.bpm+' BPM을 유지하세요.';v.append(b)}
 
 // 새 버전이 올라오면, 치고 있지 않을 때 저절로 새로고침(예전 버전이 남아 기록을 어지럽히지 않게)
-const APPV='2026-12-24-14h45';
+const APPV='2026-12-24-14h50';
 async function checkVersion(){if(window.claude||location.protocol!=='https:')return;
  try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(!m||m[1]===APPV)return;
